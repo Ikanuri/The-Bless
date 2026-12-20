@@ -24,8 +24,24 @@ String describeRange(EventInstance i) {
   return '${fmtDayShort(i.start)} ${fmtTime(i.start)} – ${fmtDayShort(i.end)} ${fmtTime(i.end)}';
 }
 
+/// Pengingat acara seharian dihitung dari tengah malam hari acara:
+/// `menit = hariSebelum * 1440 - 540`, jadi hari-H pukul 09.00 bernilai -540.
+const int kAllDayNineAm = -540;
+
+int allDayMinutes(int daysBefore) => daysBefore * 1440 + kAllDayNineAm;
+
 /// Label pengingat dari jumlah menit, mis. 30 -> "30 menit sebelumnya".
-String reminderLabel(int minutes) {
+/// Untuk acara seharian, "hari sebelumnya, 09.00".
+String reminderLabel(int minutes, {bool allDay = false}) {
+  if (allDay) {
+    final shifted = minutes - kAllDayNineAm;
+    if (shifted >= 0 && shifted % 1440 == 0) {
+      final days = shifted ~/ 1440;
+      if (days == 0) return 'Pada hari acara, 09.00';
+      if (days % 7 == 0) return '${days ~/ 7} minggu sebelumnya, 09.00';
+      return '$days hari sebelumnya, 09.00';
+    }
+  }
   if (minutes == 0) return 'Pada waktu acara';
   if (minutes % (60 * 24 * 7) == 0) return '${minutes ~/ (60 * 24 * 7)} minggu sebelumnya';
   if (minutes % (60 * 24) == 0) return '${minutes ~/ (60 * 24)} hari sebelumnya';

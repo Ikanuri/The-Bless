@@ -7,10 +7,12 @@ import '../../core/recurrence.dart';
 import '../../core/tz.dart';
 import '../../data/event_instance.dart';
 import '../../data/event_repository.dart';
+import '../../reminders/reminder_service.dart';
 import 'event_actions.dart' show askScope, deleteWithConfirm;
 import 'recurrence_page.dart';
 
 const List<int> _presetReminders = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+final List<int> _presetAllDayReminders = [for (final d in [0, 1, 2, 7]) allDayMinutes(d)];
 
 /// Formulir membuat/mengubah event.
 class EventEditorPage extends StatefulWidget {
@@ -57,6 +59,11 @@ class _EventEditorPageState extends State<EventEditorPage> {
         final lastDay = addDays(d.end, -1);
         d.start = combine(day, 9, 0);
         d.end = combine(lastDay.isBefore(day) ? day : lastDay, 10, 0);
+      }
+      // Pengingat berjam dan seharian memakai patokan berbeda: ganti ke
+      // bawaan yang masuk akal, bukan menggeser angkanya diam-diam.
+      if (d.allDay != value && d.reminders.isNotEmpty) {
+        d.reminders = value ? [kAllDayNineAm] : [30];
       }
       d.allDay = value;
       final r = d.rule;
@@ -176,7 +183,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   }
 
   Future<void> _addReminder() async {
-    final options = _presetReminders.where((m) => !d.reminders.contains(m)).toList();
+    final options = (d.allDay ? _presetAllDayReminders : _presetReminders).where((m) => !d.reminders.contains(m)).toList();
     final picked = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -185,7 +192,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
           for (final m in options)
             SimpleDialogOption(
               onPressed: () => Navigator.of(ctx).pop(m),
-              child: Text(reminderLabel(m)),
+              child: Text(reminderLabel(m, allDay: d.allDay)),
             ),
         ],
       ),
@@ -254,6 +261,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
     } else {
       await widget.repo.save(d);
     }
+    if (!mounted) return;
+    // Izin notifikasi & alarm tepat waktu diminta di saat pengguna butuh,
+    // bukan saat aplikasi pertama dibuka.
+    if (d.reminders.isNotEmpty) await ReminderScope.maybeOf(context)?.ensurePermissions();
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -354,7 +365,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
           for (final m in d.reminders)
             ListTile(
               leading: const Icon(Icons.notifications_outlined),
-              title: Text(reminderLabel(m)),
+              title: Text(reminderLabel(m, allDay: d.allDay)),
               trailing: IconButton(
                 icon: const Icon(Icons.close),
                 tooltip: 'Hapus pengingat',

@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "com.thebless.app"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 menuntut compileSdk minimal 37.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Dibutuhkan flutter_local_notifications untuk notifikasi terjadwal.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -46,4 +49,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

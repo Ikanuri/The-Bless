@@ -55,7 +55,7 @@ class EventDetailSheet extends StatelessWidget {
                 if (list.isEmpty) return const SizedBox.shrink();
                 return _Line(
                   icon: Icons.notifications_outlined,
-                  text: list.map(reminderLabel).join('\n'),
+                  text: list.map((m) => reminderLabel(m, allDay: e.allDay)).join('\n'),
                 );
               },
             ),

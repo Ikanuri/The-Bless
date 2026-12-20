@@ -169,6 +169,17 @@ class EventRepository {
     return rows.map((r) => r.minutesBefore).toList();
   }
 
+  /// Pengingat (menit sebelum) untuk banyak baris event sekaligus.
+  Future<Map<int, List<int>>> remindersForEvents(Set<int> eventIds) async {
+    if (eventIds.isEmpty) return {};
+    final rows = await (db.select(db.reminders)..where((r) => r.eventId.isIn(eventIds))).get();
+    final out = <int, List<int>>{};
+    for (final r in rows) {
+      out.putIfAbsent(r.eventId, () => []).add(r.minutesBefore);
+    }
+    return out;
+  }
+
   /// Aturan perulangan seri dari [i]; null bila bukan acara berulang.
   Future<RecurrenceRule?> ruleOf(EventInstance i) async {
     final id = i.seriesId;
