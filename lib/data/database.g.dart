@@ -1216,8 +1216,40 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _noteDateMeta = const VerificationMeta(
+    'noteDate',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, title, body, createdAt, updatedAt];
+  late final GeneratedColumn<DateTime> noteDate = GeneratedColumn<DateTime>(
+    'note_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    body,
+    createdAt,
+    updatedAt,
+    noteDate,
+    pinned,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1261,6 +1293,18 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('note_date')) {
+      context.handle(
+        _noteDateMeta,
+        noteDate.isAcceptableOrUnknown(data['note_date']!, _noteDateMeta),
+      );
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
     return context;
   }
 
@@ -1290,6 +1334,14 @@ class $NotesTable extends Notes with TableInfo<$NotesTable, Note> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}updated_at'],
       )!,
+      noteDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}note_date'],
+      ),
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
     );
   }
 
@@ -1305,12 +1357,18 @@ class Note extends DataClass implements Insertable<Note> {
   final String body;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  /// Tanggal kalender yang dikaitkan (opsional), disimpan sebagai tengah malam UTC.
+  final DateTime? noteDate;
+  final bool pinned;
   const Note({
     required this.id,
     required this.title,
     required this.body,
     required this.createdAt,
     required this.updatedAt,
+    this.noteDate,
+    required this.pinned,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1320,6 +1378,10 @@ class Note extends DataClass implements Insertable<Note> {
     map['body'] = Variable<String>(body);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || noteDate != null) {
+      map['note_date'] = Variable<DateTime>(noteDate);
+    }
+    map['pinned'] = Variable<bool>(pinned);
     return map;
   }
 
@@ -1330,6 +1392,10 @@ class Note extends DataClass implements Insertable<Note> {
       body: Value(body),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      noteDate: noteDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(noteDate),
+      pinned: Value(pinned),
     );
   }
 
@@ -1344,6 +1410,8 @@ class Note extends DataClass implements Insertable<Note> {
       body: serializer.fromJson<String>(json['body']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      noteDate: serializer.fromJson<DateTime?>(json['noteDate']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
     );
   }
   @override
@@ -1355,6 +1423,8 @@ class Note extends DataClass implements Insertable<Note> {
       'body': serializer.toJson<String>(body),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'noteDate': serializer.toJson<DateTime?>(noteDate),
+      'pinned': serializer.toJson<bool>(pinned),
     };
   }
 
@@ -1364,12 +1434,16 @@ class Note extends DataClass implements Insertable<Note> {
     String? body,
     DateTime? createdAt,
     DateTime? updatedAt,
+    Value<DateTime?> noteDate = const Value.absent(),
+    bool? pinned,
   }) => Note(
     id: id ?? this.id,
     title: title ?? this.title,
     body: body ?? this.body,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    noteDate: noteDate.present ? noteDate.value : this.noteDate,
+    pinned: pinned ?? this.pinned,
   );
   Note copyWithCompanion(NotesCompanion data) {
     return Note(
@@ -1378,6 +1452,8 @@ class Note extends DataClass implements Insertable<Note> {
       body: data.body.present ? data.body.value : this.body,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      noteDate: data.noteDate.present ? data.noteDate.value : this.noteDate,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
     );
   }
 
@@ -1388,13 +1464,16 @@ class Note extends DataClass implements Insertable<Note> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('noteDate: $noteDate, ')
+          ..write('pinned: $pinned')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, title, body, createdAt, updatedAt);
+  int get hashCode =>
+      Object.hash(id, title, body, createdAt, updatedAt, noteDate, pinned);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1403,7 +1482,9 @@ class Note extends DataClass implements Insertable<Note> {
           other.title == this.title &&
           other.body == this.body &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.noteDate == this.noteDate &&
+          other.pinned == this.pinned);
 }
 
 class NotesCompanion extends UpdateCompanion<Note> {
@@ -1412,12 +1493,16 @@ class NotesCompanion extends UpdateCompanion<Note> {
   final Value<String> body;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
+  final Value<DateTime?> noteDate;
+  final Value<bool> pinned;
   const NotesCompanion({
     this.id = const Value.absent(),
     this.title = const Value.absent(),
     this.body = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.noteDate = const Value.absent(),
+    this.pinned = const Value.absent(),
   });
   NotesCompanion.insert({
     this.id = const Value.absent(),
@@ -1425,6 +1510,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     this.body = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
+    this.noteDate = const Value.absent(),
+    this.pinned = const Value.absent(),
   }) : createdAt = Value(createdAt),
        updatedAt = Value(updatedAt);
   static Insertable<Note> custom({
@@ -1433,6 +1520,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Expression<String>? body,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
+    Expression<DateTime>? noteDate,
+    Expression<bool>? pinned,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1440,6 +1529,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
       if (body != null) 'body': body,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (noteDate != null) 'note_date': noteDate,
+      if (pinned != null) 'pinned': pinned,
     });
   }
 
@@ -1449,6 +1540,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
     Value<String>? body,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
+    Value<DateTime?>? noteDate,
+    Value<bool>? pinned,
   }) {
     return NotesCompanion(
       id: id ?? this.id,
@@ -1456,6 +1549,8 @@ class NotesCompanion extends UpdateCompanion<Note> {
       body: body ?? this.body,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      noteDate: noteDate ?? this.noteDate,
+      pinned: pinned ?? this.pinned,
     );
   }
 
@@ -1477,6 +1572,12 @@ class NotesCompanion extends UpdateCompanion<Note> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<DateTime>(updatedAt.value);
     }
+    if (noteDate.present) {
+      map['note_date'] = Variable<DateTime>(noteDate.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
     return map;
   }
 
@@ -1487,7 +1588,9 @@ class NotesCompanion extends UpdateCompanion<Note> {
           ..write('title: $title, ')
           ..write('body: $body, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('noteDate: $noteDate, ')
+          ..write('pinned: $pinned')
           ..write(')'))
         .toString();
   }
@@ -2412,6 +2515,8 @@ typedef $$NotesTableCreateCompanionBuilder = NotesCompanion Function({
   Value<String> body,
   required DateTime createdAt,
   required DateTime updatedAt,
+  Value<DateTime?> noteDate,
+  Value<bool> pinned,
 });
 typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<int> id,
@@ -2419,6 +2524,8 @@ typedef $$NotesTableUpdateCompanionBuilder = NotesCompanion Function({
   Value<String> body,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
+  Value<DateTime?> noteDate,
+  Value<bool> pinned,
 });
 
 class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
@@ -2451,6 +2558,16 @@ class $$NotesTableFilterComposer extends Composer<_$AppDatabase, $NotesTable> {
 
   ColumnFilters<DateTime> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get noteDate => $composableBuilder(
+    column: $table.noteDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2488,6 +2605,16 @@ class $$NotesTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get noteDate => $composableBuilder(
+    column: $table.noteDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$NotesTableAnnotationComposer
@@ -2513,6 +2640,12 @@ class $$NotesTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get noteDate =>
+      $composableBuilder(column: $table.noteDate, builder: (column) => column);
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
 }
 
 class $$NotesTableTableManager
@@ -2548,12 +2681,16 @@ class $$NotesTableTableManager
                 Value<String> body = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> noteDate = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
               }) => NotesCompanion(
                 id: id,
                 title: title,
                 body: body,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                noteDate: noteDate,
+                pinned: pinned,
               ),
           createCompanionCallback:
               ({
@@ -2562,12 +2699,16 @@ class $$NotesTableTableManager
                 Value<String> body = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
+                Value<DateTime?> noteDate = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
               }) => NotesCompanion.insert(
                 id: id,
                 title: title,
                 body: body,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                noteDate: noteDate,
+                pinned: pinned,
               ),
           withReferenceMapper: (p0) => p0
               .map(

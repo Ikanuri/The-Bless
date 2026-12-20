@@ -58,6 +58,10 @@ class Notes extends Table {
   TextColumn get body => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
+
+  /// Tanggal kalender yang dikaitkan (opsional), disimpan sebagai tengah malam UTC.
+  DateTimeColumn get noteDate => dateTime().nullable()();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
 }
 
 @DriftDatabase(tables: [Events, Reminders, Notes])
@@ -70,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
       : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +83,10 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(events, events.masterId);
             await m.addColumn(events, events.recurrenceId);
             await m.addColumn(events, events.exdates);
+          }
+          if (from < 3) {
+            await m.addColumn(notes, notes.noteDate);
+            await m.addColumn(notes, notes.pinned);
           }
         },
         beforeOpen: (details) async {
