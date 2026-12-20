@@ -50,6 +50,10 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? driftDatabase(name: 'the_bless'));
 
+  /// Untuk tes: stream ditutup serentak sehingga tidak ada Timer tersisa.
+  AppDatabase.forTesting(QueryExecutor executor)
+      : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
+
   @override
   int get schemaVersion => 1;
 

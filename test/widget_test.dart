@@ -9,7 +9,7 @@ void main() {
   late AppDatabase db;
 
   setUpAll(() async => initializeDateFormatting('id_ID'));
-  setUp(() => db = AppDatabase(NativeDatabase.memory()));
+  setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
   tearDown(() => db.close());
 
   testWidgets('tiga tab tampil dan bisa berpindah', (tester) async {
