@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/event_colors.dart';
+import '../../core/recurrence.dart';
 import '../../core/format.dart';
 import '../../data/event_instance.dart';
 import '../../data/event_repository.dart';
@@ -36,6 +37,15 @@ class EventDetailSheet extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _Line(icon: Icons.schedule, text: describeRange(instance)),
+            if (instance.isRecurring)
+              FutureBuilder<RecurrenceRule?>(
+                future: repo.ruleOf(instance),
+                builder: (context, snap) {
+                  final rule = snap.data;
+                  if (rule == null) return const SizedBox.shrink();
+                  return _Line(icon: Icons.repeat, text: describeRule(rule, instance.start));
+                },
+              ),
             if (e.location.isNotEmpty) _Line(icon: Icons.place_outlined, text: e.location),
             if (e.description.isNotEmpty) _Line(icon: Icons.notes, text: e.description),
             FutureBuilder<List<int>>(
@@ -55,11 +65,8 @@ class EventDetailSheet extends StatelessWidget {
               children: [
                 TextButton.icon(
                   onPressed: () async {
-                    final ok = await confirmDelete(context);
-                    if (ok == true) {
-                      await repo.delete(e.id);
-                      if (context.mounted) Navigator.of(context).pop();
-                    }
+                    final deleted = await deleteWithConfirm(context, repo, instance);
+                    if (deleted && context.mounted) Navigator.of(context).pop();
                   },
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Hapus'),

@@ -24,6 +24,21 @@ class Events extends Table {
   TextColumn get tzid => text().withDefault(const Constant('Asia/Jakarta'))();
   IntColumn get colorValue => integer().nullable()();
   TextColumn get rrule => text().nullable()();
+
+  /// Bila baris ini adalah kemunculan tunggal yang diubah dari sebuah seri
+  /// (setara VEVENT dengan RECURRENCE-ID), id event induk seri. Terhapus
+  /// bersama induknya.
+  IntColumn get masterId =>
+      integer().nullable().references(Events, #id, onDelete: KeyAction.cascade)();
+
+  /// Kunci kemunculan asli yang digantikan baris ini: waktu dinding naif
+  /// (DateTime.utc sebagai wadah) pada zona [tzid] induk. Hanya untuk baris
+  /// dengan [masterId].
+  DateTimeColumn get recurrenceId => dateTime().nullable()();
+
+  /// Kemunculan seri yang dihapus (EXDATE): kunci naif, detik epoch,
+  /// dipisah koma. Hanya untuk induk seri.
+  TextColumn get exdates => text().withDefault(const Constant(''))();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 }
@@ -55,10 +70,17 @@ class AppDatabase extends _$AppDatabase {
       : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(events, events.masterId);
+            await m.addColumn(events, events.recurrenceId);
+            await m.addColumn(events, events.exdates);
+          }
+        },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
         },

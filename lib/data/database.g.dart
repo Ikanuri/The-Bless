@@ -128,6 +128,43 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _masterIdMeta = const VerificationMeta(
+    'masterId',
+  );
+  @override
+  late final GeneratedColumn<int> masterId = GeneratedColumn<int>(
+    'master_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES events (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _recurrenceIdMeta = const VerificationMeta(
+    'recurrenceId',
+  );
+  @override
+  late final GeneratedColumn<DateTime> recurrenceId = GeneratedColumn<DateTime>(
+    'recurrence_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _exdatesMeta = const VerificationMeta(
+    'exdates',
+  );
+  @override
+  late final GeneratedColumn<String> exdates = GeneratedColumn<String>(
+    'exdates',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -163,6 +200,9 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
     tzid,
     colorValue,
     rrule,
+    masterId,
+    recurrenceId,
+    exdates,
     createdAt,
     updatedAt,
   ];
@@ -250,6 +290,27 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         rrule.isAcceptableOrUnknown(data['rrule']!, _rruleMeta),
       );
     }
+    if (data.containsKey('master_id')) {
+      context.handle(
+        _masterIdMeta,
+        masterId.isAcceptableOrUnknown(data['master_id']!, _masterIdMeta),
+      );
+    }
+    if (data.containsKey('recurrence_id')) {
+      context.handle(
+        _recurrenceIdMeta,
+        recurrenceId.isAcceptableOrUnknown(
+          data['recurrence_id']!,
+          _recurrenceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('exdates')) {
+      context.handle(
+        _exdatesMeta,
+        exdates.isAcceptableOrUnknown(data['exdates']!, _exdatesMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -319,6 +380,18 @@ class $EventsTable extends Events with TableInfo<$EventsTable, Event> {
         DriftSqlType.string,
         data['${effectivePrefix}rrule'],
       ),
+      masterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}master_id'],
+      ),
+      recurrenceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}recurrence_id'],
+      ),
+      exdates: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exdates'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -348,6 +421,20 @@ class Event extends DataClass implements Insertable<Event> {
   final String tzid;
   final int? colorValue;
   final String? rrule;
+
+  /// Bila baris ini adalah kemunculan tunggal yang diubah dari sebuah seri
+  /// (setara VEVENT dengan RECURRENCE-ID), id event induk seri. Terhapus
+  /// bersama induknya.
+  final int? masterId;
+
+  /// Kunci kemunculan asli yang digantikan baris ini: waktu dinding naif
+  /// (DateTime.utc sebagai wadah) pada zona [tzid] induk. Hanya untuk baris
+  /// dengan [masterId].
+  final DateTime? recurrenceId;
+
+  /// Kemunculan seri yang dihapus (EXDATE): kunci naif, detik epoch,
+  /// dipisah koma. Hanya untuk induk seri.
+  final String exdates;
   final DateTime createdAt;
   final DateTime updatedAt;
   const Event({
@@ -362,6 +449,9 @@ class Event extends DataClass implements Insertable<Event> {
     required this.tzid,
     this.colorValue,
     this.rrule,
+    this.masterId,
+    this.recurrenceId,
+    required this.exdates,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -383,6 +473,13 @@ class Event extends DataClass implements Insertable<Event> {
     if (!nullToAbsent || rrule != null) {
       map['rrule'] = Variable<String>(rrule);
     }
+    if (!nullToAbsent || masterId != null) {
+      map['master_id'] = Variable<int>(masterId);
+    }
+    if (!nullToAbsent || recurrenceId != null) {
+      map['recurrence_id'] = Variable<DateTime>(recurrenceId);
+    }
+    map['exdates'] = Variable<String>(exdates);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     return map;
@@ -405,6 +502,13 @@ class Event extends DataClass implements Insertable<Event> {
       rrule: rrule == null && nullToAbsent
           ? const Value.absent()
           : Value(rrule),
+      masterId: masterId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(masterId),
+      recurrenceId: recurrenceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recurrenceId),
+      exdates: Value(exdates),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -427,6 +531,9 @@ class Event extends DataClass implements Insertable<Event> {
       tzid: serializer.fromJson<String>(json['tzid']),
       colorValue: serializer.fromJson<int?>(json['colorValue']),
       rrule: serializer.fromJson<String?>(json['rrule']),
+      masterId: serializer.fromJson<int?>(json['masterId']),
+      recurrenceId: serializer.fromJson<DateTime?>(json['recurrenceId']),
+      exdates: serializer.fromJson<String>(json['exdates']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
     );
@@ -446,6 +553,9 @@ class Event extends DataClass implements Insertable<Event> {
       'tzid': serializer.toJson<String>(tzid),
       'colorValue': serializer.toJson<int?>(colorValue),
       'rrule': serializer.toJson<String?>(rrule),
+      'masterId': serializer.toJson<int?>(masterId),
+      'recurrenceId': serializer.toJson<DateTime?>(recurrenceId),
+      'exdates': serializer.toJson<String>(exdates),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
     };
@@ -463,6 +573,9 @@ class Event extends DataClass implements Insertable<Event> {
     String? tzid,
     Value<int?> colorValue = const Value.absent(),
     Value<String?> rrule = const Value.absent(),
+    Value<int?> masterId = const Value.absent(),
+    Value<DateTime?> recurrenceId = const Value.absent(),
+    String? exdates,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) => Event(
@@ -477,6 +590,9 @@ class Event extends DataClass implements Insertable<Event> {
     tzid: tzid ?? this.tzid,
     colorValue: colorValue.present ? colorValue.value : this.colorValue,
     rrule: rrule.present ? rrule.value : this.rrule,
+    masterId: masterId.present ? masterId.value : this.masterId,
+    recurrenceId: recurrenceId.present ? recurrenceId.value : this.recurrenceId,
+    exdates: exdates ?? this.exdates,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -497,6 +613,11 @@ class Event extends DataClass implements Insertable<Event> {
           ? data.colorValue.value
           : this.colorValue,
       rrule: data.rrule.present ? data.rrule.value : this.rrule,
+      masterId: data.masterId.present ? data.masterId.value : this.masterId,
+      recurrenceId: data.recurrenceId.present
+          ? data.recurrenceId.value
+          : this.recurrenceId,
+      exdates: data.exdates.present ? data.exdates.value : this.exdates,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -516,6 +637,9 @@ class Event extends DataClass implements Insertable<Event> {
           ..write('tzid: $tzid, ')
           ..write('colorValue: $colorValue, ')
           ..write('rrule: $rrule, ')
+          ..write('masterId: $masterId, ')
+          ..write('recurrenceId: $recurrenceId, ')
+          ..write('exdates: $exdates, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -535,6 +659,9 @@ class Event extends DataClass implements Insertable<Event> {
     tzid,
     colorValue,
     rrule,
+    masterId,
+    recurrenceId,
+    exdates,
     createdAt,
     updatedAt,
   );
@@ -553,6 +680,9 @@ class Event extends DataClass implements Insertable<Event> {
           other.tzid == this.tzid &&
           other.colorValue == this.colorValue &&
           other.rrule == this.rrule &&
+          other.masterId == this.masterId &&
+          other.recurrenceId == this.recurrenceId &&
+          other.exdates == this.exdates &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -569,6 +699,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
   final Value<String> tzid;
   final Value<int?> colorValue;
   final Value<String?> rrule;
+  final Value<int?> masterId;
+  final Value<DateTime?> recurrenceId;
+  final Value<String> exdates;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   const EventsCompanion({
@@ -583,6 +716,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.tzid = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.rrule = const Value.absent(),
+    this.masterId = const Value.absent(),
+    this.recurrenceId = const Value.absent(),
+    this.exdates = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
   });
@@ -598,6 +734,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
     this.tzid = const Value.absent(),
     this.colorValue = const Value.absent(),
     this.rrule = const Value.absent(),
+    this.masterId = const Value.absent(),
+    this.recurrenceId = const Value.absent(),
+    this.exdates = const Value.absent(),
     required DateTime createdAt,
     required DateTime updatedAt,
   }) : uid = Value(uid),
@@ -617,6 +756,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Expression<String>? tzid,
     Expression<int>? colorValue,
     Expression<String>? rrule,
+    Expression<int>? masterId,
+    Expression<DateTime>? recurrenceId,
+    Expression<String>? exdates,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
   }) {
@@ -632,6 +774,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
       if (tzid != null) 'tzid': tzid,
       if (colorValue != null) 'color_value': colorValue,
       if (rrule != null) 'rrule': rrule,
+      if (masterId != null) 'master_id': masterId,
+      if (recurrenceId != null) 'recurrence_id': recurrenceId,
+      if (exdates != null) 'exdates': exdates,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -649,6 +794,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
     Value<String>? tzid,
     Value<int?>? colorValue,
     Value<String?>? rrule,
+    Value<int?>? masterId,
+    Value<DateTime?>? recurrenceId,
+    Value<String>? exdates,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
   }) {
@@ -664,6 +812,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
       tzid: tzid ?? this.tzid,
       colorValue: colorValue ?? this.colorValue,
       rrule: rrule ?? this.rrule,
+      masterId: masterId ?? this.masterId,
+      recurrenceId: recurrenceId ?? this.recurrenceId,
+      exdates: exdates ?? this.exdates,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -705,6 +856,15 @@ class EventsCompanion extends UpdateCompanion<Event> {
     if (rrule.present) {
       map['rrule'] = Variable<String>(rrule.value);
     }
+    if (masterId.present) {
+      map['master_id'] = Variable<int>(masterId.value);
+    }
+    if (recurrenceId.present) {
+      map['recurrence_id'] = Variable<DateTime>(recurrenceId.value);
+    }
+    if (exdates.present) {
+      map['exdates'] = Variable<String>(exdates.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -728,6 +888,9 @@ class EventsCompanion extends UpdateCompanion<Event> {
           ..write('tzid: $tzid, ')
           ..write('colorValue: $colorValue, ')
           ..write('rrule: $rrule, ')
+          ..write('masterId: $masterId, ')
+          ..write('recurrenceId: $recurrenceId, ')
+          ..write('exdates: $exdates, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -1352,6 +1515,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'events',
         limitUpdateKind: UpdateKind.delete,
       ),
+      result: [TableUpdate('events', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'events',
+        limitUpdateKind: UpdateKind.delete,
+      ),
       result: [TableUpdate('reminders', kind: UpdateKind.delete)],
     ),
   ]);
@@ -1369,6 +1539,9 @@ typedef $$EventsTableCreateCompanionBuilder = EventsCompanion Function({
   Value<String> tzid,
   Value<int?> colorValue,
   Value<String?> rrule,
+  Value<int?> masterId,
+  Value<DateTime?> recurrenceId,
+  Value<String> exdates,
   required DateTime createdAt,
   required DateTime updatedAt,
 });
@@ -1384,6 +1557,9 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
   Value<String> tzid,
   Value<int?> colorValue,
   Value<String?> rrule,
+  Value<int?> masterId,
+  Value<DateTime?> recurrenceId,
+  Value<String> exdates,
   Value<DateTime> createdAt,
   Value<DateTime> updatedAt,
 });
@@ -1391,6 +1567,23 @@ typedef $$EventsTableUpdateCompanionBuilder = EventsCompanion Function({
 final class $$EventsTableReferences
     extends BaseReferences<_$AppDatabase, $EventsTable, Event> {
   $$EventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $EventsTable _masterIdTable(_$AppDatabase db) =>
+      db.events.createAlias('events__master_id__events__id');
+
+  $$EventsTableProcessedTableManager? get masterId {
+    final $_column = $_itemColumn<int>('master_id');
+    if ($_column == null) return null;
+    final manager = $$EventsTableTableManager(
+      $_db,
+      $_db.events,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_masterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$RemindersTable, List<Reminder>>
   _remindersRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -1475,6 +1668,16 @@ class $$EventsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<DateTime> get recurrenceId => $composableBuilder(
+    column: $table.recurrenceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exdates => $composableBuilder(
+    column: $table.exdates,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
@@ -1484,6 +1687,29 @@ class $$EventsTableFilterComposer
     column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$EventsTableFilterComposer get masterId {
+    final $$EventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.masterId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableFilterComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> remindersRefs(
     Expression<bool> Function($$RemindersTableFilterComposer f) f,
@@ -1575,6 +1801,16 @@ class $$EventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get recurrenceId => $composableBuilder(
+    column: $table.recurrenceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exdates => $composableBuilder(
+    column: $table.exdates,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -1584,6 +1820,29 @@ class $$EventsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$EventsTableOrderingComposer get masterId {
+    final $$EventsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.masterId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableOrderingComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$EventsTableAnnotationComposer
@@ -1632,11 +1891,42 @@ class $$EventsTableAnnotationComposer
   GeneratedColumn<String> get rrule =>
       $composableBuilder(column: $table.rrule, builder: (column) => column);
 
+  GeneratedColumn<DateTime> get recurrenceId => $composableBuilder(
+    column: $table.recurrenceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get exdates =>
+      $composableBuilder(column: $table.exdates, builder: (column) => column);
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$EventsTableAnnotationComposer get masterId {
+    final $$EventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.masterId,
+      referencedTable: $db.events,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$EventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.events,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> remindersRefs<T extends Object>(
     Expression<T> Function($$RemindersTableAnnotationComposer a) f,
@@ -1677,7 +1967,7 @@ class $$EventsTableTableManager
           $$EventsTableUpdateCompanionBuilder,
           (Event, $$EventsTableReferences),
           Event,
-          PrefetchHooks Function({bool remindersRefs})
+          PrefetchHooks Function({bool masterId, bool remindersRefs})
         > {
   $$EventsTableTableManager(_$AppDatabase db, $EventsTable table)
     : super(
@@ -1703,6 +1993,9 @@ class $$EventsTableTableManager
                 Value<String> tzid = const Value.absent(),
                 Value<int?> colorValue = const Value.absent(),
                 Value<String?> rrule = const Value.absent(),
+                Value<int?> masterId = const Value.absent(),
+                Value<DateTime?> recurrenceId = const Value.absent(),
+                Value<String> exdates = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
               }) => EventsCompanion(
@@ -1717,6 +2010,9 @@ class $$EventsTableTableManager
                 tzid: tzid,
                 colorValue: colorValue,
                 rrule: rrule,
+                masterId: masterId,
+                recurrenceId: recurrenceId,
+                exdates: exdates,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -1733,6 +2029,9 @@ class $$EventsTableTableManager
                 Value<String> tzid = const Value.absent(),
                 Value<int?> colorValue = const Value.absent(),
                 Value<String?> rrule = const Value.absent(),
+                Value<int?> masterId = const Value.absent(),
+                Value<DateTime?> recurrenceId = const Value.absent(),
+                Value<String> exdates = const Value.absent(),
                 required DateTime createdAt,
                 required DateTime updatedAt,
               }) => EventsCompanion.insert(
@@ -1747,6 +2046,9 @@ class $$EventsTableTableManager
                 tzid: tzid,
                 colorValue: colorValue,
                 rrule: rrule,
+                masterId: masterId,
+                recurrenceId: recurrenceId,
+                exdates: exdates,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
               ),
@@ -1758,11 +2060,41 @@ class $$EventsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({remindersRefs = false}) {
+          prefetchHooksCallback: ({masterId = false, remindersRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [if (remindersRefs) db.reminders],
-              addJoins: null,
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (masterId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.masterId,
+                        referencedTable: $$EventsTableReferences._masterIdTable(
+                          db,
+                        ),
+                        referencedColumn: $$EventsTableReferences
+                            ._masterIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
               getPrefetchedDataCallback: (items) async {
                 return [
                   if (remindersRefs)
@@ -1801,7 +2133,7 @@ typedef $$EventsTableProcessedTableManager =
       $$EventsTableUpdateCompanionBuilder,
       (Event, $$EventsTableReferences),
       Event,
-      PrefetchHooks Function({bool remindersRefs})
+      PrefetchHooks Function({bool masterId, bool remindersRefs})
     >;
 typedef $$RemindersTableCreateCompanionBuilder = RemindersCompanion Function({
   Value<int> id,

@@ -3,17 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/date_utils.dart';
 import '../../core/event_colors.dart';
 import '../../core/format.dart';
+import '../../core/recurrence.dart';
+import '../../core/tz.dart';
+import '../../data/event_instance.dart';
 import '../../data/event_repository.dart';
-import 'event_detail_sheet.dart' show confirmDelete;
+import 'event_actions.dart' show askScope, deleteWithConfirm;
+import 'recurrence_page.dart';
 
 const List<int> _presetReminders = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
 
 /// Formulir membuat/mengubah event.
 class EventEditorPage extends StatefulWidget {
-  const EventEditorPage({super.key, required this.repo, required this.draft});
+  const EventEditorPage({super.key, required this.repo, required this.draft, this.instance});
 
   final EventRepository repo;
   final EventDraft draft;
+
+  /// Kemunculan yang sedang disunting (untuk menghapus); null untuk acara baru.
+  final EventInstance? instance;
 
   @override
   State<EventEditorPage> createState() => _EventEditorPageState();
@@ -52,7 +59,25 @@ class _EventEditorPageState extends State<EventEditorPage> {
         d.end = combine(lastDay.isBefore(day) ? day : lastDay, 10, 0);
       }
       d.allDay = value;
+      final r = d.rule;
+      if (r != null && r.until != null) d.rule = _convertUntil(r, toDate: value);
     });
+  }
+
+  /// Mengganti bentuk UNTIL (tanggal murni untuk seharian, instan UTC untuk
+  /// acara berjam) tanpa mengubah hari terakhirnya.
+  RecurrenceRule _convertUntil(RecurrenceRule r, {required bool toDate}) {
+    final u = r.until!;
+    if (toDate == r.untilIsDate) return r;
+    final loc = locationOf(localTzid);
+    if (toDate) {
+      final w = wallOf(loc, u);
+      return r.withEnd(count: r.count, until: DateTime.utc(w.year, w.month, w.day), untilIsDate: true);
+    }
+    return r.withEnd(
+      count: r.count,
+      until: instantOf(loc, DateTime.utc(u.year, u.month, u.day, 23, 59, 59)),
+    );
   }
 
   Future<void> _pickStartDate() async {
@@ -64,7 +89,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
     );
     if (picked == null) return;
     setState(() {
+      final old = d.start;
       final shift = daysBetween(d.start, picked);
+      if (d.rule != null) d.rule = rebaseRule(d.rule!, old, picked);
       final newStart = DateTime(d.start.year, d.start.month, d.start.day + shift, d.start.hour, d.start.minute);
       d.end = DateTime(d.end.year, d.end.month, d.end.day + shift, d.end.hour, d.end.minute);
       d.start = newStart;
@@ -166,22 +193,75 @@ class _EventEditorPageState extends State<EventEditorPage> {
     if (picked != null) setState(() => d.reminders = ([...d.reminders, picked]..sort()));
   }
 
+  Future<void> _pickRule() async {
+    final presets = presetRules(d.start);
+    final current = d.rule;
+    final picked = await showDialog<Object>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Ulangi'),
+        children: [
+          for (final p in presets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(p ?? _none),
+              child: Row(
+                children: [
+                  Expanded(child: Text(p == null ? 'Tidak berulang' : describeRule(p, d.start))),
+                  if (p == current) const Icon(Icons.check),
+                ],
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(ctx).pop(_custom),
+            child: const Text('Kustom…'),
+          ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked == _custom) {
+      final rule = await Navigator.of(context).push<RecurrenceRule>(MaterialPageRoute(
+        builder: (_) => RecurrencePage(
+          start: d.start,
+          allDay: d.allDay,
+          initial: d.rule ?? const RecurrenceRule(freq: Freq.weekly),
+        ),
+      ));
+      if (rule != null) setState(() => d.rule = rule);
+    } else {
+      setState(() => d.rule = picked == _none ? null : picked as RecurrenceRule);
+    }
+  }
+
+  static const Object _none = 'none';
+  static const Object _custom = 'custom';
+
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
     d
       ..title = _title.text
       ..location = _location.text
       ..description = _description.text;
-    await widget.repo.save(d);
+    var scope = RecurrenceScope.all;
+    if (d.isSeriesInstance) {
+      final chosen = await askScope(context, title: 'Ubah acara berulang', action: 'OK');
+      if (chosen == null || !mounted) return;
+      scope = chosen;
+    }
+    setState(() => _saving = true);
+    if (d.isSeriesInstance) {
+      await widget.repo.saveInstance(d, scope);
+    } else {
+      await widget.repo.save(d);
+    }
     if (mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {
-    final ok = await confirmDelete(context);
-    if (ok != true) return;
-    await widget.repo.delete(d.id!);
-    if (mounted) Navigator.of(context).pop(true);
+    final instance = widget.instance;
+    if (instance == null) return;
+    final deleted = await deleteWithConfirm(context, widget.repo, instance);
+    if (deleted && mounted) Navigator.of(context).pop(true);
   }
 
   @override
@@ -195,7 +275,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
           onPressed: () => Navigator.of(context).pop(false),
         ),
         actions: [
-          if (_isEdit)
+          if (_isEdit && widget.instance != null)
             IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Hapus', onPressed: _delete),
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -236,6 +316,11 @@ class _EventEditorPageState extends State<EventEditorPage> {
             showTime: !d.allDay,
             onDate: _pickEndDate,
             onTime: _pickEndTime,
+          ),
+          ListTile(
+            leading: const Icon(Icons.repeat),
+            title: Text(d.rule == null ? 'Tidak berulang' : describeRule(d.rule!, d.start)),
+            onTap: _pickRule,
           ),
           const Divider(height: 1),
           ListTile(

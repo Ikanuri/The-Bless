@@ -1,6 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart' show EditableText, PageView, Size;
-import 'package:material_ui/material_ui.dart' show Icons;
+import 'package:material_ui/material_ui.dart' show AlertDialog, Icons;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:the_bless/app.dart';
@@ -97,6 +97,47 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Senam pagi'), findsOneWidget, reason: 'mode $mode');
     }
+  });
+
+  testWidgets('acara mingguan: dibuat dari formulir, satu kemunculan dihapus', (tester) async {
+    await boot(tester);
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, 'Senam');
+
+    await tester.tap(find.text('Tidak berulang'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Setiap minggu pada'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Setiap minggu pada'), findsOneWidget);
+
+    await tester.tap(find.text('Simpan'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    final rows = (await tester.runAsync(() => db.select(db.events).get()))!;
+    expect(rows, hasLength(1));
+    expect(rows.single.rrule, startsWith('FREQ=WEEKLY'));
+    expect(rows.single.exdates, '');
+
+    final before = find.text('Senam').evaluate().length;
+    expect(before, greaterThanOrEqualTo(1));
+
+    await tester.tap(find.text('Senam').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Setiap minggu pada'), findsOneWidget);
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus acara berulang'), findsOneWidget);
+    expect(find.text('Acara ini dan acara berikutnya'), findsOneWidget);
+    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Hapus')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+
+    final after = (await tester.runAsync(() => db.select(db.events).get()))!;
+    expect(after, hasLength(1)); // serinya tetap ada
+    expect(after.single.exdates, isNotEmpty); // satu kemunculan dikecualikan
+    expect(find.text('Senam').evaluate().length, before - 1);
   });
 
   testWidgets('menggeser bulan mengubah judul', (tester) async {

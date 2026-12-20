@@ -19,6 +19,7 @@ EventInstance inst(DateTime start, DateTime end, {bool allDay = false, int id = 
       endUtc: end.toUtc(),
       allDay: allDay,
       tzid: 'Asia/Jakarta',
+      exdates: '',
       createdAt: stamp,
       updatedAt: stamp,
     ),
@@ -154,7 +155,7 @@ void main() {
       expect(list.single.start, DateTime(2026, 12, 21, 9));
       expect(await repo.remindersOf(id), [10, 30]);
 
-      final draft = await repo.draftOf(list.single.event);
+      final draft = await repo.draftOfInstance(list.single);
       draft.title = 'Rapat besar';
       draft.reminders = [60];
       await repo.save(EventDraft(

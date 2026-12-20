@@ -11,9 +11,20 @@ class EventInstance {
     required this.event,
     required this.start,
     required this.end,
+    this.seriesId,
+    this.occurrenceKey,
   });
 
   final Event event;
+
+  /// Id event induk bila ini kemunculan sebuah seri berulang (termasuk
+  /// kemunculan yang sudah diubah sendiri); null untuk event biasa.
+  final int? seriesId;
+
+  /// Kunci kemunculan asli (waktu dinding naif, DateTime.utc) pada zona event.
+  final DateTime? occurrenceKey;
+
+  bool get isRecurring => seriesId != null;
   final DateTime start;
   final DateTime end;
 
