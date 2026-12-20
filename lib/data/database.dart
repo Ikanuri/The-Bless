@@ -1,0 +1,62 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+part 'database.g.dart';
+
+/// Event kalender.
+///
+/// Waktu disimpan sebagai UTC (epoch milidetik) bersama nama zona IANA
+/// ([tzid]). Event seharian ([allDay]) memakai tanggal murni: [startUtc] dan
+/// [endUtc] diisi tengah malam UTC dari tanggal kalender, tanpa zona, supaya
+/// tidak bergeser antar zona waktu. [endUtc] bersifat eksklusif.
+///
+/// [rrule] menyimpan aturan ulang RFC 5545 (tanpa awalan "RRULE:"); null bila
+/// event tidak berulang. Penjabaran kemunculan dilakukan saat dibutuhkan.
+class Events extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get uid => text().unique()(); // UID iCalendar, untuk impor/ekspor .ics
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get location => text().withDefault(const Constant(''))();
+  DateTimeColumn get startUtc => dateTime()();
+  DateTimeColumn get endUtc => dateTime()();
+  BoolColumn get allDay => boolean().withDefault(const Constant(false))();
+  TextColumn get tzid => text().withDefault(const Constant('Asia/Jakarta'))();
+  IntColumn get colorValue => integer().nullable()();
+  TextColumn get rrule => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+/// Pengingat milik event: [minutesBefore] menit sebelum waktu mulai.
+class Reminders extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get eventId =>
+      integer().references(Events, #id, onDelete: KeyAction.cascade)();
+  IntColumn get minutesBefore => integer()();
+}
+
+/// Catatan teks polos.
+class Notes extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get body => text().withDefault(const Constant(''))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+@DriftDatabase(tables: [Events, Reminders, Notes])
+class AppDatabase extends _$AppDatabase {
+  AppDatabase([QueryExecutor? executor])
+      : super(executor ?? driftDatabase(name: 'the_bless'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON');
+        },
+      );
+}
