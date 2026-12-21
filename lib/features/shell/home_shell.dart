@@ -1,15 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
+import '../../io/file_gateway.dart';
 import '../calendar/calendar_page.dart';
 import '../notes/notes_page.dart';
 import '../settings/settings_page.dart';
 
 /// Kerangka navigasi tiga tab: Kalender, Catatan, Setelan.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.database});
+  const HomeShell({super.key, required this.database, this.files = const SystemFileGateway()});
 
   final AppDatabase database;
+  final FileGateway files;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -23,7 +25,7 @@ class _HomeShellState extends State<HomeShell> {
     final pages = <Widget>[
       CalendarPage(database: widget.database),
       NotesPage(database: widget.database),
-      const SettingsPage(),
+      SettingsPage(database: widget.database, files: widget.files),
     ];
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
