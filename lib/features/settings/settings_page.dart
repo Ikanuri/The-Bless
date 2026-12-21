@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_settings.dart';
 import '../../data/database.dart';
 import '../../io/data_service.dart';
 import '../../io/file_gateway.dart';
@@ -126,6 +127,9 @@ class _SettingsPageState extends State<SettingsPage> {
       body: ListView(
         children: [
           if (_busy) const LinearProgressIndicator(),
+          const _Header('Tampilan'),
+          const _AppearanceTiles(),
+          const Divider(),
           if (reminders != null) ...[
             const _Header('Pengingat'),
             ListTile(
@@ -199,4 +203,46 @@ class _Header extends StatelessWidget {
         child: Text(text,
             style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
       );
+}
+
+class _AppearanceTiles extends StatelessWidget {
+  const _AppearanceTiles();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = SettingsScope.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ListTile(leading: Icon(Icons.brightness_6_outlined), title: Text('Tema')),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Terang')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Gelap')),
+            ],
+            selected: {s.themeMode},
+            onSelectionChanged: (v) => s.setThemeMode(v.first),
+          ),
+        ),
+        const ListTile(leading: Icon(Icons.view_week_outlined), title: Text('Minggu dimulai hari')),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: SegmentedButton<int>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: DateTime.monday, label: Text('Senin')),
+              ButtonSegment(value: DateTime.sunday, label: Text('Minggu')),
+              ButtonSegment(value: DateTime.saturday, label: Text('Sabtu')),
+            ],
+            selected: {s.firstWeekday},
+            onSelectionChanged: (v) => s.setFirstWeekday(v.first),
+          ),
+        ),
+      ],
+    );
+  }
 }

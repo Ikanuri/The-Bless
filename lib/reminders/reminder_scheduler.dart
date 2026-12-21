@@ -45,6 +45,7 @@ class ReminderScheduler {
     DateTime Function()? clock,
     this.cap = 150,
     this.horizon = const Duration(days: 60),
+    this.afterSync,
   }) : _clock = clock ?? DateTime.now;
 
   final EventRepository repo;
@@ -52,6 +53,10 @@ class ReminderScheduler {
   final DateTime Function() _clock;
   final int cap;
   final Duration horizon;
+
+  /// Dipanggil setelah tiap sinkronisasi berhasil (mis. memperbarui widget);
+  /// kegagalannya tidak memengaruhi pengingat.
+  final Future<void> Function()? afterSync;
 
   StreamSubscription<Set<TableUpdate>>? _watch;
   Timer? _debounce;
@@ -107,6 +112,9 @@ class ReminderScheduler {
       if (!await platform.schedule(r)) degraded = true;
       scheduled++;
     }
+    try {
+      await afterSync?.call();
+    } catch (_) {}
     return SyncResult(
       scheduled: scheduled,
       cancelled: cancelled,

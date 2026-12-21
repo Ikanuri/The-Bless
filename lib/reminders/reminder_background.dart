@@ -6,6 +6,7 @@ import '../core/tz.dart';
 import '../data/database.dart';
 import '../data/event_repository.dart';
 import 'android_reminder_platform.dart';
+import '../widget/agenda_publisher.dart';
 import 'reminder_scheduler.dart';
 
 const String kRefillUniqueName = 'bless-refill';
@@ -24,7 +25,8 @@ void reminderCallbackDispatcher() {
       final platform = AndroidReminderPlatform();
       await platform.init();
       db = AppDatabase();
-      await ReminderScheduler(repo: EventRepository(db), platform: platform).sync();
+      final repo = EventRepository(db);
+      await ReminderScheduler(repo: repo, platform: platform, afterSync: AgendaPublisher(repo).publish).sync();
       return true;
     } catch (_) {
       return false; // WorkManager akan mencoba lagi dengan backoff.

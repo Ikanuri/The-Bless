@@ -35,7 +35,7 @@ class AndroidReminderPlatform implements ReminderPlatform {
   /// Dipanggil sekali per proses (aplikasi maupun isolat latar belakang).
   Future<void> init() async {
     await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_bless')),
     );
     await _android?.createNotificationChannel(const AndroidNotificationChannel(
       kReminderChannelId,

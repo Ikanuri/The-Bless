@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/format.dart';
 import '../../data/database.dart';
 import '../../data/event_repository.dart';
@@ -35,12 +36,13 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _body() {
+    final firstWeekday = SettingsScope.of(context).firstWeekday;
     switch (_c.mode) {
       case CalendarViewMode.month:
         return MonthView(
           repo: _repo,
           focused: _c.focused,
-          firstWeekday: _c.firstWeekday,
+          firstWeekday: firstWeekday,
           onFocusChanged: _c.setFocused,
         );
       case CalendarViewMode.week:
@@ -48,7 +50,7 @@ class _CalendarPageState extends State<CalendarPage> {
           key: const ValueKey('grid-week'),
           repo: _repo,
           focused: _c.focused,
-          firstWeekday: _c.firstWeekday,
+          firstWeekday: firstWeekday,
           dayCount: 7,
           onFocusChanged: _c.setFocused,
           onOpenDay: _c.openDay,
@@ -58,7 +60,7 @@ class _CalendarPageState extends State<CalendarPage> {
           key: const ValueKey('grid-day'),
           repo: _repo,
           focused: _c.focused,
-          firstWeekday: _c.firstWeekday,
+          firstWeekday: firstWeekday,
           dayCount: 1,
           onFocusChanged: _c.setFocused,
           onOpenDay: _c.openDay,

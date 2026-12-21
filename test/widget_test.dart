@@ -22,8 +22,8 @@ void main() {
 
     await tester.tap(find.text('Setelan').last);
     await tester.pumpAndSettle();
-    expect(find.text('Ekspor ke Excel (.xlsx)'), findsOneWidget);
-    expect(find.text('Buat cadangan'), findsOneWidget);
+    expect(find.text('Tema'), findsOneWidget);
+    expect(find.text('Minggu dimulai hari'), findsOneWidget);
   });
 
   test('database: catatan dan event tersimpan, pengingat ikut terhapus', () async {
