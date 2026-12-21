@@ -5,7 +5,10 @@ name: CI
 #   sebagai artifact (lihat job "apk").
 on:
   push:
+    # Perubahan dokumen saja tidak perlu tes maupun APK.
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
 
 permissions:
   contents: read
@@ -92,11 +95,14 @@ jobs:
           channel: stable
           cache: true
 
-      # compileSdk 37 mungkin belum ada di image runner.
+      # compileSdk 37 belum ada di image runner, dan cmdline-tools bawaannya
+      # terlalu lama untuk melihat platform itu: perbarui dulu.
       - name: Pasang Android SDK yang dibutuhkan
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "cmdline-tools;latest"
+          "$SDKM" "platforms;android-37.0" "build-tools;36.0.0"
 
       # Kunci rilis bersifat opsional dan hanya dari secret repositori:
       # KEYSTORE_BASE64 (isi .jks dalam base64), KEYSTORE_PASSWORD, KEY_ALIAS,
