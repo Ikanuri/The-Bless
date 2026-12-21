@@ -50,3 +50,4 @@ Format di `pubspec.yaml`: `version: MAJOR.MINOR.PATCH+KODE` (contoh `0.1.0+2`).
 Widget "Agenda The Bless" membaca agenda terdekat yang ditulis aplikasi setiap selesai sinkronisasi
 pengingat (juga oleh pengisian ulang latar belakang tiap 12 jam). Pasang lewat menu widget di layar utama.
 | 0.1.1 | 3    | Perbaikan: aplikasi menampilkan layar hitam saat dibuka (ikon notifikasi dibuang pemangkas resource di build rilis). Kegagalan pengingat saat startup kini tidak lagi menghalangi aplikasi terbuka. |
+| 0.2.0 | 4    | Fitur: tampilan "3 hari" dan "Kustom" (2 sampai 7 hari), lencana nomor minggu, petak jam membulat. Dua pilihan baru di Setelan (nomor minggu, petak membulat). |

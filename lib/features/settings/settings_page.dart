@@ -253,6 +253,20 @@ class _AppearanceTiles extends StatelessWidget {
             onSelectionChanged: (v) => s.setFirstWeekday(v.first),
           ),
         ),
+        SwitchListTile(
+          secondary: const Icon(Icons.numbers),
+          title: const Text('Tampilkan nomor minggu'),
+          subtitle: const Text('Lencana di pojok kiri atas tampilan berjam'),
+          value: s.showWeekNumbers,
+          onChanged: s.setShowWeekNumbers,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.grid_view_rounded),
+          title: const Text('Petak membulat'),
+          subtitle: const Text('Petak per jam, bukan garis, pada tampilan berjam'),
+          value: s.roundedGrid,
+          onChanged: s.setRoundedGrid,
+        ),
       ],
     );
   }

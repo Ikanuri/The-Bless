@@ -13,6 +13,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:the_bless/core/theme.dart';
 import 'package:the_bless/data/database.dart';
+import 'package:the_bless/core/app_settings.dart';
+import 'package:the_bless/data/event_repository.dart';
+import 'package:the_bless/features/calendar/calendar_controller.dart';
+import 'package:the_bless/features/calendar/calendar_page.dart';
 import 'package:the_bless/features/settings/settings_page.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -30,7 +34,7 @@ Future<void> _loadFonts() async {
 }
 
 Future<void> shot(WidgetTester t, String name, Widget child,
-    {bool dark = false, double textScale = 1.0, Size size = const Size(360, 780)}) async {
+    {bool dark = false, double textScale = 1.0, Size size = const Size(360, 780), bool realAsync = false}) async {
   t.view.devicePixelRatio = 1.0;
   t.view.physicalSize = size;
   addTearDown(t.view.reset);
@@ -48,6 +52,9 @@ Future<void> shot(WidgetTester t, String name, Widget child,
       home: child,
     ),
   ));
+  if (realAsync) {                                  // layar bergantung stream Drift: beri I/O sungguhan
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+  }
   for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 300)); }
   expect(t.takeException(), isNull, reason: '$name: overflow/galat render');   // overflow = GAGAL
   final rb = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
@@ -74,4 +81,36 @@ void main() {
   // testWidgets('layar_biasa',   (t) => shot(t, 'layar_biasa',   const LayarProto()));
   // testWidgets('layar_ekstrem', (t) => shot(t, 'layar_ekstrem', const LayarProto(), textScale: 1.6));
   // testWidgets('layar_gelap',   (t) => shot(t, 'layar_gelap',   const LayarProto(), dark: true));
+
+  // Tampilan berjam banyak hari, dengan acara contoh pada 21-23 Des 2026 (tanggal tetap).
+  Future<Widget> days(CalendarViewMode mode, {bool rounded = true}) async {
+    final d = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(d.close);
+    final repo = EventRepository(d);
+    final day = DateTime(2026, 12, 21);
+    await repo.save(EventDraft(title: 'Rapat tim mingguan yang agak panjang judulnya', start: day.add(const Duration(hours: 9)), end: day.add(const Duration(hours: 11))));
+    await repo.save(EventDraft(title: 'Makan siang', start: day.add(const Duration(hours: 12)), end: day.add(const Duration(hours: 13))));
+    await repo.save(EventDraft(title: 'Dokter gigi', start: day.add(const Duration(days: 1, hours: 10)), end: day.add(const Duration(days: 1, hours: 11, minutes: 30))));
+    await repo.save(EventDraft(title: 'Libur', allDay: true, start: day.add(const Duration(days: 2)), end: day.add(const Duration(days: 3))));
+    final c = CalendarController()..setMode(mode)..setFocused(day);
+    final s = AppSettings(roundedGrid: rounded);
+    return SettingsScope(settings: s, child: CalendarPage(database: d, controller: c));
+  }
+
+  testWidgets('tiga_hari_biasa', (t) async {
+    final w = await t.runAsync(() => days(CalendarViewMode.threeDays));
+    await shot(t, 'tiga_hari_biasa', w!, realAsync: true);
+  });
+  testWidgets('tiga_hari_ekstrem', (t) async {
+    final w = await t.runAsync(() => days(CalendarViewMode.threeDays));
+    await shot(t, 'tiga_hari_ekstrem', w!, textScale: 1.6, realAsync: true);
+  });
+  testWidgets('tiga_hari_gelap', (t) async {
+    final w = await t.runAsync(() => days(CalendarViewMode.threeDays));
+    await shot(t, 'tiga_hari_gelap', w!, dark: true, realAsync: true);
+  });
+  testWidgets('kustom_garis_biasa', (t) async {
+    final w = await t.runAsync(() => days(CalendarViewMode.week, rounded: false));
+    await shot(t, 'minggu_garis_biasa', w!, realAsync: true);
+  });
 }

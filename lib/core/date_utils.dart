@@ -26,3 +26,11 @@ int daysInMonth(int year, int month) => DateTime(year, month + 1, 0).day;
 /// Menggabungkan tanggal dari [date] dengan jam dan menit dari [time].
 DateTime combine(DateTime date, int hour, int minute) =>
     DateTime(date.year, date.month, date.day, hour, minute);
+
+/// Nomor minggu ISO 8601 (minggu dimulai Senin; minggu 1 memuat tanggal 4 Januari).
+int isoWeekNumber(DateTime d) {
+  final date = DateTime.utc(d.year, d.month, d.day);
+  final thursday = date.add(Duration(days: 4 - date.weekday));
+  final jan1 = DateTime.utc(thursday.year, 1, 1);
+  return 1 + thursday.difference(jan1).inDays ~/ 7;
+}

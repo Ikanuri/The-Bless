@@ -36,7 +36,21 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _body() {
-    final firstWeekday = SettingsScope.of(context).firstWeekday;
+    final settings = SettingsScope.of(context);
+    final firstWeekday = settings.firstWeekday;
+
+    Widget grid(String key, int days) => TimeGridView(
+          key: ValueKey('$key-$days'),
+          repo: _repo,
+          focused: _c.focused,
+          firstWeekday: firstWeekday,
+          dayCount: days,
+          onFocusChanged: _c.setFocused,
+          onOpenDay: _c.openDay,
+          showWeekNumber: settings.showWeekNumbers,
+          rounded: settings.roundedGrid,
+        );
+
     switch (_c.mode) {
       case CalendarViewMode.month:
         return MonthView(
@@ -46,28 +60,42 @@ class _CalendarPageState extends State<CalendarPage> {
           onFocusChanged: _c.setFocused,
         );
       case CalendarViewMode.week:
-        return TimeGridView(
-          key: const ValueKey('grid-week'),
-          repo: _repo,
-          focused: _c.focused,
-          firstWeekday: firstWeekday,
-          dayCount: 7,
-          onFocusChanged: _c.setFocused,
-          onOpenDay: _c.openDay,
-        );
+        return grid('grid-week', 7);
       case CalendarViewMode.day:
-        return TimeGridView(
-          key: const ValueKey('grid-day'),
-          repo: _repo,
-          focused: _c.focused,
-          firstWeekday: firstWeekday,
-          dayCount: 1,
-          onFocusChanged: _c.setFocused,
-          onOpenDay: _c.openDay,
-        );
+        return grid('grid-day', 1);
+      case CalendarViewMode.threeDays:
+        return grid('grid-days', 3);
+      case CalendarViewMode.custom:
+        return grid('grid-days', settings.customDays);
       case CalendarViewMode.schedule:
         return ScheduleView(repo: _repo, focused: _c.focused);
     }
+  }
+
+  /// Dialog jumlah hari untuk tampilan Kustom; mengaktifkan tampilannya.
+  Future<void> _chooseCustomDays() async {
+    final settings = SettingsScope.of(context);
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Jumlah hari tampilan kustom'),
+        children: [
+          for (var n = kMinCustomDays; n <= kMaxCustomDays; n++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(ctx).pop(n),
+              child: Row(
+                children: [
+                  Expanded(child: Text('$n hari')),
+                  if (n == settings.customDays) const Icon(Icons.check),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    await settings.setCustomDays(picked);
+    _c.setMode(CalendarViewMode.custom);
   }
 
   @override
@@ -99,7 +127,14 @@ class _CalendarPageState extends State<CalendarPage> {
               onSelected: _c.setMode,
               itemBuilder: (_) => [
                 for (final m in CalendarViewMode.values)
-                  PopupMenuItem(value: m, child: Text(m.label)),
+                  PopupMenuItem<CalendarViewMode>(
+                    value: m,
+                    child: Text(m == CalendarViewMode.custom
+                        ? 'Kustom (${SettingsScope.of(context).customDays} hari)'
+                        : m.label),
+                  ),
+                const PopupMenuDivider(),
+                PopupMenuItem<CalendarViewMode>(onTap: _chooseCustomDays, child: const Text('Atur jumlah hari kustom…')),
               ],
             ),
           ],

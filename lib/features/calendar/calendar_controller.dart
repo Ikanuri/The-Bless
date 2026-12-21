@@ -5,7 +5,9 @@ import '../../core/date_utils.dart';
 enum CalendarViewMode {
   schedule('Jadwal'),
   day('Hari'),
+  threeDays('3 hari'),
   week('Minggu'),
+  custom('Kustom'),
   month('Bulan');
 
   const CalendarViewMode(this.label);

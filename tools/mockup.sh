@@ -51,7 +51,7 @@ Future<void> _loadFonts() async {
 }
 
 Future<void> shot(WidgetTester t, String name, Widget child,
-    {bool dark = false, double textScale = 1.0, Size size = const Size(360, 780)}) async {
+    {bool dark = false, double textScale = 1.0, Size size = const Size(360, 780), bool realAsync = false}) async {
   t.view.devicePixelRatio = 1.0;
   t.view.physicalSize = size;
   addTearDown(t.view.reset);
@@ -69,6 +69,9 @@ Future<void> shot(WidgetTester t, String name, Widget child,
       home: child,
     ),
   ));
+  if (realAsync) {                                  // layar bergantung stream Drift: beri I/O sungguhan
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+  }
   for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 300)); }
   expect(t.takeException(), isNull, reason: '\$name: overflow/galat render');   // overflow = GAGAL
   final rb = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
