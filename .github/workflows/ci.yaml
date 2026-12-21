@@ -1,0 +1,70 @@
+name: CI
+
+# Analisis kode dan tes di setiap push dan pull request.
+# Tidak memakai secret apa pun dan tidak membuat APK rilis.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Push baru ke branch yang sama membatalkan proses lama yang belum selesai.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Samakan dengan versi yang dipakai saat pengembangan.
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  analyze:
+    name: Analisis kode
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: flutter analyze
+        run: flutter analyze
+
+      # database.g.dart ikut di git; pastikan tidak ketinggalan dari skema.
+      - name: Kode hasil generate masih mutakhir
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          git diff --exit-code -- lib/data/database.g.dart
+
+  test:
+    name: Tes (${{ matrix.tz }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      # Bug zona waktu pernah lolos di satu zona dan gagal di zona lain, jadi
+      # seluruh tes dijalankan di tiga zona.
+      matrix:
+        tz: [UTC, Asia/Jakarta, America/Los_Angeles]
+    env:
+      TZ: ${{ matrix.tz }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: flutter test
+        run: flutter test
