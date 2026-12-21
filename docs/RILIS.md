@@ -23,7 +23,27 @@ flutter build apk --release --target-platform android-arm64
 Hasil: `build/app/outputs/flutter-apk/app-release.apk`. Untuk HP lama 32-bit tambahkan
 `android-arm`; untuk semua ABI sekaligus gunakan `--split-per-abi`.
 
-Naikkan `version:` di `pubspec.yaml` (angka setelah `+` adalah versionCode) pada setiap rilis baru.
+## Versi
+
+Format di `pubspec.yaml`: `version: MAJOR.MINOR.PATCH+KODE` (contoh `0.1.0+2`).
+
+- **Nama versi mengikuti [semver](https://semver.org/lang/id/)**, yang dilihat pengguna.
+  - MAJOR: perubahan yang merusak data atau butuh tindakan pengguna (mis. format cadangan tidak lagi kompatibel).
+  - MINOR: fitur baru.
+  - PATCH: perbaikan bug.
+  - Selama masih `0.x`, aplikasi dianggap belum stabil: MINOR boleh memuat perubahan besar. `1.0.0` dirilis
+    setelah dipakai nyata dan alarm, impor, dan cadangan terbukti andal di perangkat.
+- **Kode (angka setelah `+`) wajib naik 1 di setiap APK yang dibagikan.** Android menolak memasang
+  APK berkode sama atau lebih kecil menimpa yang terpasang. Kode tidak pernah diturunkan walau nama versi berubah.
+- Skema database (`schemaVersion`) dan format cadangan (`kBackupFormat`) bernomor sendiri dan tidak harus
+  sama dengan versi aplikasi. Ubah skema selalu disertai migrasi dan tes migrasi.
+- Tag git untuk rilis berbentuk `vMAJOR.MINOR.PATCH` dan harus cocok dengan `version:` di `pubspec.yaml`.
+
+### Riwayat
+
+| Versi | Kode | Catatan |
+|-------|------|---------|
+| 0.1.0 | 2    | Rilis pertama: kalender, acara berulang, pengingat, catatan, ekspor Excel, impor/ekspor `.ics`, cadangan, widget. (Kode 1 dipakai APK uji berlabel 1.0.0 sebelum penomoran ini; kode 2 agar bisa menimpanya.) |
 
 ## Widget layar utama
 
