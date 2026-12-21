@@ -95,7 +95,8 @@ void main() {
       await tester.tap(find.text(mode).last);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await tester.pumpAndSettle();
-      expect(find.text('Senam pagi'), findsOneWidget, reason: 'mode $mode');
+      // Blok acara memakai Text.rich, jadi cari juga teks kaya.
+      expect(find.textContaining('Senam pagi', findRichText: true), findsOneWidget, reason: 'mode $mode');
     }
   });
 
