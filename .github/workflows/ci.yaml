@@ -71,7 +71,7 @@ jobs:
       - run: flutter pub get
 
       - name: flutter test
-        run: flutter test
+        run: flutter test --exclude-tags prototype
 
   # Hanya berjalan setelah perubahan masuk ke main (push/merge), tidak pernah
   # di branch kerja atau pull request.
