@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource yang dirujuk lewat NAMA berupa teks dari kode Dart (bukan R.id) tidak
+     terdeteksi pemangkas resource rilis dan akan dibuang dari APK. Ikon notifikasi
+     "ic_stat_bless" dipakai plugin notifikasi lewat nama; tanpa ini aplikasi
+     gagal mulai (layar hitam). Lihat test/startup_test.dart. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_bless,@mipmap/ic_launcher,@mipmap/ic_launcher_round"
+    tools:shrinkMode="strict" />

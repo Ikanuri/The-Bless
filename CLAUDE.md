@@ -66,6 +66,11 @@ Proxy Maven kadang membalas 429; ulangi build dengan jeda ±75 detik (maks. bebe
 
 - Gunakan `AppDatabase.forTesting(NativeDatabase.memory())` (menghindari timer tersisa).
 - Tes widget yang menyentuh Drift butuh `tester.runAsync(...)` agar I/O sungguhan berjalan.
+- **Resource Android yang dirujuk lewat nama teks dari Dart wajib dilindungi di `android/app/src/main/res/raw/keep.xml`.**
+  Pemangkas resource build rilis membuangnya, dan plugin melempar galat sebelum `runApp()` (layar hitam; pernah terjadi
+  pada ikon notifikasi). Tes Dart tidak menangkap ini: setelah membangun APK rilis, periksa `aapt2 dump resources`.
+- Inisialisasi di `main()` yang bersifat tambahan (pengingat, dsb.) harus dibungkus try/catch; kegagalan tidak boleh
+  menghalangi `runApp()`.
 - Satu `FloatingActionButton` per tab perlu `heroTag` unik karena tab disusun dalam `IndexedStack`.
 
 ## Mockup UI
@@ -89,7 +94,7 @@ Aturan:
 ## Rilis dan versi
 
 - Semver pada nama versi, dan kode versi (angka setelah `+` di `pubspec.yaml`) wajib naik 1 di setiap APK
-  yang dibagikan. Aturan lengkap dan riwayat: `docs/RILIS.md`. Versi sekarang 0.1.0+2.
+  yang dibagikan. Aturan lengkap dan riwayat: `docs/RILIS.md`. Versi sekarang 0.1.1+3.
 - Tag git `vMAJOR.MINOR.PATCH` harus cocok dengan `version:` di `pubspec.yaml`.
 - CI (`.github/workflows/ci.yaml`): branch kerja dan PR hanya analisis dan tes tiga zona; APK hanya dibangun
   setelah masuk ke `main`. Perubahan `*.md` dan `docs/` tidak memicu CI.

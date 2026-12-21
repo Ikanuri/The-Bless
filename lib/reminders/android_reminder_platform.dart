@@ -8,6 +8,10 @@ import 'reminder_platform.dart';
 const String kReminderChannelId = 'bless_reminders_v1';
 const String kReminderChannelName = 'Pengingat acara';
 
+/// Nama drawable ikon notifikasi (android/app/src/main/res/drawable). Dirujuk lewat
+/// nama, jadi wajib dilindungi di res/raw/keep.xml agar tidak dipangkas saat build rilis.
+const String kNotificationIcon = 'ic_stat_bless';
+
 /// Implementasi nyata di Android: notifikasi terjadwal dengan alarm tepat waktu
 /// (`exactAllowWhileIdle`), ditambah beberapa pertanyaan ke sistem lewat
 /// MethodChannel sendiri (baterai, merek perangkat).
@@ -35,7 +39,7 @@ class AndroidReminderPlatform implements ReminderPlatform {
   /// Dipanggil sekali per proses (aplikasi maupun isolat latar belakang).
   Future<void> init() async {
     await _plugin.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_bless')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings(kNotificationIcon)),
     );
     await _android?.createNotificationChannel(const AndroidNotificationChannel(
       kReminderChannelId,

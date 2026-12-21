@@ -95,13 +95,18 @@ class ReminderService with WidgetsBindingObserver {
 /// Membuat [ReminderService] tersedia bagi layar mana pun. Null di tes yang
 /// tidak menyalakan pengingat.
 class ReminderScope extends InheritedWidget {
-  const ReminderScope({super.key, required this.service, required super.child});
+  const ReminderScope({super.key, required this.service, this.error, required super.child});
 
   final ReminderService? service;
+
+  /// Alasan pengingat tidak aktif bila gagal dimulai (ditampilkan di Setelan).
+  final String? error;
+
+  static String? errorOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<ReminderScope>()?.error;
 
   static ReminderService? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ReminderScope>()?.service;
 
   @override
-  bool updateShouldNotify(ReminderScope old) => service != old.service;
+  bool updateShouldNotify(ReminderScope old) => service != old.service || error != old.error;
 }

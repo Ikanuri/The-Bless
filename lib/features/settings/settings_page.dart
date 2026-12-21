@@ -122,6 +122,7 @@ class _SettingsPageState extends State<SettingsPage> {
   @override
   Widget build(BuildContext context) {
     final reminders = ReminderScope.maybeOf(context);
+    final reminderError = ReminderScope.errorOf(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Setelan')),
       body: ListView(
@@ -140,6 +141,16 @@ class _SettingsPageState extends State<SettingsPage> {
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => ReminderHealthPage(service: reminders)),
               ),
+            ),
+            const Divider(),
+          ],
+          if (reminders == null && reminderError != null) ...[
+            const _Header('Pengingat'),
+            ListTile(
+              leading: Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error),
+              title: const Text('Pengingat tidak aktif'),
+              subtitle: Text('Gagal dimulai: $reminderError'),
+              isThreeLine: true,
             ),
             const Divider(),
           ],
