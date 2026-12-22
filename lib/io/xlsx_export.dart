@@ -5,13 +5,14 @@ import '../core/recurrence.dart';
 import '../data/database.dart';
 import '../data/event_instance.dart';
 import '../data/note_repository.dart';
+import '../data/task_repository.dart';
 
 String _d(DateTime d) =>
     '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 String _t(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// Membuat berkas .xlsx dengan dua lembar: "Event" (kemunculan pada rentang
-/// yang dipilih) dan "Catatan". Tanggal dan jam ditulis sebagai teks ISO
+/// Membuat berkas .xlsx dengan tiga lembar: "Event" (kemunculan pada rentang
+/// yang dipilih), "Catatan", dan "Tugas". Tanggal dan jam ditulis sebagai teks ISO
 /// (2026-12-25, 09:00) supaya terurut benar dan tidak bergantung pengaturan
 /// regional Excel.
 List<int> buildXlsx({
@@ -19,12 +20,14 @@ List<int> buildXlsx({
   required Map<int, List<int>> reminders,
   required Map<int, RecurrenceRule?> rules,
   required List<Note> notes,
+  List<Task> tasks = const [],
 }) {
   final book = Excel.createExcel();
   final defaultSheet = book.getDefaultSheet();
   final ev = book['Event'];
   final nt = book['Catatan'];
-  if (defaultSheet != null && defaultSheet != 'Event' && defaultSheet != 'Catatan') book.delete(defaultSheet);
+  final tk = book['Tugas'];
+  if (defaultSheet != null && !const {'Event', 'Catatan', 'Tugas'}.contains(defaultSheet)) book.delete(defaultSheet);
 
   final header = CellStyle(bold: true, backgroundColorHex: ExcelColor.fromHexString('#E8EAF6'));
   void head(Sheet s, List<String> cols, List<double> widths) {
@@ -72,6 +75,18 @@ List<int> buildXlsx({
       TextCellValue(n.body),
       TextCellValue(n.pinned ? 'Ya' : ''),
       TextCellValue('${_d(n.updatedAt)} ${_t(n.updatedAt)}'),
+    ]);
+  }
+
+  head(tk, ['Tanggal', 'Jam', 'Judul', 'Catatan', 'Selesai'], [14, 8, 36, 50, 10]);
+  for (final t in tasks) {
+    final m = t.dueMinute;
+    tk.appendRow([
+      TextCellValue(_d(TaskRepository.dateOf(t))),
+      m == null ? null : TextCellValue('${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}'),
+      TextCellValue(t.title),
+      TextCellValue(t.notes),
+      TextCellValue(t.done ? 'Ya' : 'Tidak'),
     ]);
   }
 

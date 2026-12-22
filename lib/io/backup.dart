@@ -4,18 +4,20 @@ import 'package:drift/drift.dart';
 
 import '../data/database.dart';
 
-const int kBackupFormat = 1;
+/// Format 2 menambahkan tugas; cadangan format 1 tetap bisa dipulihkan.
+const int kBackupFormat = 2;
 
 int _ms(DateTime d) => d.toUtc().millisecondsSinceEpoch;
 DateTime _dt(Object? v) => DateTime.fromMillisecondsSinceEpoch(v as int, isUtc: true);
 DateTime? _dtN(Object? v) => v == null ? null : _dt(v);
 
-/// Cadangan penuh sebagai JSON (event, pengingat, catatan). Tidak bergantung
+/// Cadangan penuh sebagai JSON (event, pengingat, catatan, tugas). Tidak bergantung
 /// pada versi skema database, sehingga bisa dipulihkan di versi aplikasi lain.
 Future<String> buildBackup(AppDatabase db) async {
   final events = await db.select(db.events).get();
   final reminders = await db.select(db.reminders).get();
   final notes = await db.select(db.notes).get();
+  final tasks = await db.select(db.tasks).get();
   return const JsonEncoder.withIndent(' ').convert({
     'app': 'The Bless',
     'format': kBackupFormat,
@@ -55,6 +57,19 @@ Future<String> buildBackup(AppDatabase db) async {
           'pinned': n.pinned,
         },
     ],
+    'tasks': [
+      for (final t in tasks)
+        {
+          'title': t.title,
+          'notes': t.notes,
+          'dueDate': _ms(t.dueDate),
+          'dueMinute': t.dueMinute,
+          'done': t.done,
+          'completedAt': t.completedAt == null ? null : _ms(t.completedAt!),
+          'createdAt': _ms(t.createdAt),
+          'updatedAt': _ms(t.updatedAt),
+        },
+    ],
   });
 }
 
@@ -82,6 +97,7 @@ Future<RestoreSummary> restoreBackup(AppDatabase db, String text) async {
   late final List<EventsCompanion> events;
   late final List<RemindersCompanion> reminders;
   late final List<NotesCompanion> notes;
+  late final List<TasksCompanion> tasks;
   try {
     final evs = (j['events'] as List).cast<Map<String, dynamic>>();
     // Induk dulu agar kunci asing masih terpenuhi saat baris override disisipkan.
@@ -122,6 +138,19 @@ Future<RestoreSummary> restoreBackup(AppDatabase db, String text) async {
           pinned: Value(n['pinned'] as bool),
         ),
     ];
+    tasks = [
+      for (final t in ((j['tasks'] as List?) ?? const []).cast<Map<String, dynamic>>())
+        TasksCompanion.insert(
+          title: Value(t['title'] as String),
+          notes: Value(t['notes'] as String),
+          dueDate: _dt(t['dueDate']),
+          dueMinute: Value(t['dueMinute'] as int?),
+          done: Value(t['done'] as bool),
+          completedAt: Value(_dtN(t['completedAt'])),
+          createdAt: _dt(t['createdAt']),
+          updatedAt: _dt(t['updatedAt']),
+        ),
+    ];
   } catch (_) {
     throw const FormatException('Isi cadangan rusak atau tidak lengkap.');
   }
@@ -130,6 +159,7 @@ Future<RestoreSummary> restoreBackup(AppDatabase db, String text) async {
     await db.delete(db.reminders).go();
     await db.delete(db.events).go();
     await db.delete(db.notes).go();
+    await db.delete(db.tasks).go();
     for (final e in events) {
       await db.into(db.events).insert(e);
     }
@@ -138,6 +168,9 @@ Future<RestoreSummary> restoreBackup(AppDatabase db, String text) async {
     }
     for (final n in notes) {
       await db.into(db.notes).insert(n);
+    }
+    for (final t in tasks) {
+      await db.into(db.tasks).insert(t);
     }
   });
   return RestoreSummary(events.length, notes.length);

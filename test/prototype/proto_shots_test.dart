@@ -18,7 +18,9 @@ import 'package:the_bless/data/event_repository.dart';
 import 'package:the_bless/features/calendar/calendar_controller.dart';
 import 'package:the_bless/features/calendar/calendar_page.dart';
 import 'package:the_bless/data/note_repository.dart';
+import 'package:the_bless/data/task_repository.dart';
 import 'package:the_bless/features/notes/notes_page.dart';
+import 'package:the_bless/features/tasks/tasks_page.dart';
 import 'package:the_bless/features/settings/settings_page.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -129,4 +131,38 @@ void main() {
   testWidgets('catatan_biasa', (t) async => shot(t, 'catatan_biasa', (await t.runAsync(notes))!, realAsync: true));
   testWidgets('catatan_ekstrem', (t) async => shot(t, 'catatan_ekstrem', (await t.runAsync(notes))!, textScale: 1.6, realAsync: true));
   testWidgets('catatan_gelap', (t) async => shot(t, 'catatan_gelap', (await t.runAsync(notes))!, dark: true, realAsync: true));
+
+  Future<AppDatabase> taskDb() async {
+    final d = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(d.close);
+    final r = TaskRepository(d);
+    final day = DateTime(2026, 12, 21);
+    Future<void> add(String t, int dayOff, {int? min, bool done = false}) async {
+      final id = (await r.save(TaskDraft(title: t, date: day.add(Duration(days: dayOff)), minute: min)))!;
+      if (done) await r.setDone(id, true);
+    }
+    await add('Djarum', 0, min: 9 * 60 + 30, done: true);
+    await add('Mayora', 0, min: 10 * 60 + 30, done: true);
+    await add('Antar jaya', 1, min: 10 * 60);
+    await add('Tinta 10.3jt untuk percetakan di jalan raya', 1, min: 11 * 60 + 30);
+    await add('TF wawan 1.871.500', 1, min: 18 * 60 + 30);
+    await add('Beli roti', 2);
+    await add('Cek stok', 2);
+    return d;
+  }
+
+  Future<Widget> daysWithTasks() async {
+    final d = await taskDb();
+    final c = CalendarController()..setMode(CalendarViewMode.threeDays)..setFocused(DateTime(2026, 12, 21));
+    return SettingsScope(settings: AppSettings(), child: CalendarPage(database: d, controller: c));
+  }
+
+  testWidgets('tugas_kalender_biasa', (t) async => shot(t, 'tugas_kalender_biasa', (await t.runAsync(daysWithTasks))!, realAsync: true));
+  testWidgets('tugas_kalender_ekstrem', (t) async => shot(t, 'tugas_kalender_ekstrem', (await t.runAsync(daysWithTasks))!, textScale: 1.6, realAsync: true));
+  testWidgets('tugas_kalender_gelap', (t) async => shot(t, 'tugas_kalender_gelap', (await t.runAsync(daysWithTasks))!, dark: true, realAsync: true));
+
+  Future<Widget> tasksPage() async => TasksPage(database: await taskDb());
+  testWidgets('tugas_daftar_biasa', (t) async => shot(t, 'tugas_daftar_biasa', (await t.runAsync(tasksPage))!, realAsync: true));
+  testWidgets('tugas_daftar_ekstrem', (t) async => shot(t, 'tugas_daftar_ekstrem', (await t.runAsync(tasksPage))!, textScale: 1.6, realAsync: true));
+  testWidgets('tugas_daftar_gelap', (t) async => shot(t, 'tugas_daftar_gelap', (await t.runAsync(tasksPage))!, dark: true, realAsync: true));
 }

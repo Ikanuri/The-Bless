@@ -64,7 +64,25 @@ class Notes extends Table {
   BoolColumn get pinned => boolean().withDefault(const Constant(false))();
 }
 
-@DriftDatabase(tables: [Events, Reminders, Notes])
+/// Tugas ala Google Tasks: item yang bisa dicentang, dengan tenggat tanggal
+/// dan jam opsional. Bukan bagian dari .ics.
+class Tasks extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get title => text().withDefault(const Constant(''))();
+  TextColumn get notes => text().withDefault(const Constant(''))();
+
+  /// Tenggat sebagai tanggal murni (tengah malam UTC).
+  DateTimeColumn get dueDate => dateTime()();
+
+  /// Menit sejak tengah malam waktu dinding; null bila tugas tanpa jam.
+  IntColumn get dueMinute => integer().nullable()();
+  BoolColumn get done => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+}
+
+@DriftDatabase(tables: [Events, Reminders, Notes, Tasks])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor])
       : super(executor ?? driftDatabase(name: 'the_bless'));
@@ -74,7 +92,7 @@ class AppDatabase extends _$AppDatabase {
       : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,6 +105,9 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.addColumn(notes, notes.noteDate);
             await m.addColumn(notes, notes.pinned);
+          }
+          if (from < 5) {
+            await m.createTable(tasks);
           }
           if (from < 4) {
             // Tanggal catatan kini wajib: isi yang kosong dengan tanggal pembuatan (lokal).

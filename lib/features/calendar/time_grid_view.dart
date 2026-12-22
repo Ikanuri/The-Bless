@@ -6,13 +6,17 @@ import '../../core/date_utils.dart';
 import '../../core/event_colors.dart';
 import '../../core/format.dart';
 import '../../data/event_instance.dart';
+import '../../data/database.dart' show Task;
 import '../../data/event_repository.dart';
+import '../../data/task_repository.dart';
+import '../tasks/task_widgets.dart';
 import 'event_actions.dart';
 import 'layout.dart';
 import 'paged_calendar.dart';
 
 const double kHourHeight = 56;
 const double _gutterWidth = 48;
+const double _taskBlockHeight = 24;
 
 /// Tampilan berjam dengan [dayCount] kolom: Hari (1), 2 sampai 6 hari (3 hari, Kustom),
 /// atau Minggu (7, selaras hari pertama minggu).
@@ -20,6 +24,7 @@ class TimeGridView extends StatefulWidget {
   const TimeGridView({
     super.key,
     required this.repo,
+    this.tasks,
     required this.focused,
     required this.firstWeekday,
     required this.dayCount,
@@ -35,6 +40,9 @@ class TimeGridView extends StatefulWidget {
   final int dayCount;
   final ValueChanged<DateTime> onFocusChanged;
   final ValueChanged<DateTime> onOpenDay;
+
+  /// Repositori tugas; null = tugas disembunyikan.
+  final TaskRepository? tasks;
 
   /// Lencana nomor minggu di pojok kiri atas.
   final bool showWeekNumber;
@@ -116,8 +124,9 @@ class _TimeGridViewState extends State<TimeGridView> {
         },
         onFocusChanged: widget.onFocusChanged,
         pageBuilder: (context, i) => _GridPage(
-          key: ValueKey('week-$i-${widget.firstWeekday}'),
+          key: ValueKey('week-$i-${widget.firstWeekday}-${widget.tasks != null}'),
           repo: widget.repo,
+          tasks: widget.tasks,
           days: [for (var k = 0; k < 7; k++) addDays(base, i * 7 + k)],
           scroll: _scroll,
           onOpenDay: widget.onOpenDay,
@@ -136,8 +145,9 @@ class _TimeGridViewState extends State<TimeGridView> {
         dateAt: (i, _) => _pageStart(i),
         onFocusChanged: widget.onFocusChanged,
         pageBuilder: (context, i) => _GridPage(
-          key: ValueKey('multi-$n-$i-$_epoch'),
+          key: ValueKey('multi-$n-$i-$_epoch-${widget.tasks != null}'),
           repo: widget.repo,
+          tasks: widget.tasks,
           days: [for (var k = 0; k < n; k++) addDays(_pageStart(i), k)],
           scroll: _scroll,
           onOpenDay: widget.onOpenDay,
@@ -154,8 +164,9 @@ class _TimeGridViewState extends State<TimeGridView> {
       dateAt: (i, _) => addDays(base, i),
       onFocusChanged: widget.onFocusChanged,
       pageBuilder: (context, i) => _GridPage(
-        key: ValueKey('day-$i'),
+        key: ValueKey('day-$i-${widget.tasks != null}'),
         repo: widget.repo,
+        tasks: widget.tasks,
         days: [addDays(base, i)],
         scroll: _scroll,
         onOpenDay: widget.onOpenDay,
@@ -170,6 +181,7 @@ class _GridPage extends StatefulWidget {
   const _GridPage({
     super.key,
     required this.repo,
+    required this.tasks,
     required this.days,
     required this.scroll,
     required this.onOpenDay,
@@ -178,6 +190,7 @@ class _GridPage extends StatefulWidget {
   });
 
   final EventRepository repo;
+  final TaskRepository? tasks;
   final List<DateTime> days;
   final ValueNotifier<double> scroll;
   final ValueChanged<DateTime> onOpenDay;
@@ -191,6 +204,8 @@ class _GridPage extends StatefulWidget {
 class _GridPageState extends State<_GridPage> {
   late final Stream<List<EventInstance>> _stream =
       widget.repo.watchRange(widget.days.first, addDays(widget.days.last, 1));
+  late final Stream<List<Task>>? _taskStream =
+      widget.tasks?.watchRange(widget.days.first, addDays(widget.days.last, 1));
   late final ScrollController _controller = ScrollController(initialScrollOffset: widget.scroll.value)
     ..addListener(() {
       if (_controller.hasClients) widget.scroll.value = _controller.offset;
@@ -217,6 +232,19 @@ class _GridPageState extends State<_GridPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_taskStream == null) return _content(const <Task>[]);
+    return StreamBuilder<List<Task>>(
+      stream: _taskStream,
+      builder: (context, snap) => _content(snap.data ?? const <Task>[]),
+    );
+  }
+
+  Widget _content(List<Task> loaded) {
+    final tasks = widget.tasks == null ? const <Task>[] : loaded;
+    List<Task> forDay(DateTime d, {required bool timed}) => [
+          for (final t in tasks)
+            if (isSameDay(TaskRepository.dateOf(t), d) && (t.dueMinute != null) == timed) t,
+        ];
     return StreamBuilder<List<EventInstance>>(
       stream: _stream,
       builder: (context, snap) {
@@ -224,11 +252,32 @@ class _GridPageState extends State<_GridPage> {
         final allDay = all.where((i) => i.allDay).toList();
         final bars = layoutWeek(allDay, widget.days.first, days: widget.days.length);
         final lanes = bars.isEmpty ? 0 : bars.map((b) => b.lane).reduce((a, b) => a > b ? a : b) + 1;
+        final untimed = [for (final d in widget.days) forDay(d, timed: false)];
         return Column(
           children: [
             _HeaderRow(days: widget.days, onOpenDay: widget.onOpenDay, showWeekNumber: widget.showWeekNumber),
             if (lanes > 0)
               _AllDayRow(bars: bars, lanes: lanes, dayCount: widget.days.length, repo: widget.repo, rounded: widget.rounded),
+            if (untimed.any((l) => l.isNotEmpty))
+              Padding(
+                padding: const EdgeInsets.only(left: _gutterWidth, bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var k = 0; k < widget.days.length; k++)
+                      Expanded(
+                        child: untimed[k].isEmpty
+                            ? const SizedBox.shrink()
+                            : TaskDayChip(
+                                tasks: untimed[k],
+                                day: widget.days[k],
+                                repo: widget.tasks!,
+                                rounded: widget.rounded,
+                              ),
+                      ),
+                  ],
+                ),
+              ),
             const Divider(height: 1),
             Expanded(
               child: SingleChildScrollView(
@@ -244,6 +293,8 @@ class _GridPageState extends State<_GridPage> {
                           child: _DayColumn(
                             day: day,
                             repo: widget.repo,
+                            taskRepo: widget.tasks,
+                            tasks: forDay(day, timed: true),
                             positioned: layoutDay(all.where((i) => !i.allDay).toList(), day),
                             now: _now,
                             rounded: widget.rounded,
@@ -436,6 +487,8 @@ class _DayColumn extends StatelessWidget {
   const _DayColumn({
     required this.day,
     required this.repo,
+    required this.taskRepo,
+    required this.tasks,
     required this.positioned,
     required this.now,
     required this.rounded,
@@ -443,6 +496,8 @@ class _DayColumn extends StatelessWidget {
 
   final DateTime day;
   final EventRepository repo;
+  final TaskRepository? taskRepo;
+  final List<Task> tasks;
   final List<PositionedEvent> positioned;
   final DateTime now;
   final bool rounded;
@@ -477,6 +532,15 @@ class _DayColumn extends StatelessWidget {
                 width: w / p.columns - 2,
                 child: _Block(positioned: p, repo: repo, rounded: rounded),
               ),
+            if (taskRepo != null)
+              for (final t in tasks)
+                Positioned(
+                  top: (t.dueMinute! / 60 * kHourHeight).clamp(0, 24 * kHourHeight - _taskBlockHeight),
+                  height: _taskBlockHeight,
+                  left: 1,
+                  right: 1,
+                  child: TaskBlock(task: t, repo: taskRepo!, rounded: rounded),
+                ),
             if (isSameDay(day, now))
               Positioned(
                 top: (now.hour * 60 + now.minute) / 60 * kHourHeight - 4,

@@ -7,6 +7,7 @@ const String _kWeek = 'settings.firstWeekday';
 const String _kCustomDays = 'settings.customDays';
 const String _kWeekNumbers = 'settings.showWeekNumbers';
 const String _kRounded = 'settings.roundedGrid';
+const String _kShowTasks = 'settings.showTasks';
 const String _kNotesSort = 'settings.notesSort';
 
 const int kMinCustomDays = 2;
@@ -21,6 +22,7 @@ class AppSettings extends ChangeNotifier {
     bool showWeekNumbers = true,
     bool roundedGrid = true,
     String notesSort = 'updated',
+    bool showTasks = true,
     SharedPreferences? prefs,
   })  : _themeMode = themeMode,
         _firstWeekday = firstWeekday,
@@ -28,6 +30,7 @@ class AppSettings extends ChangeNotifier {
         _showWeekNumbers = showWeekNumbers,
         _roundedGrid = roundedGrid,
         _notesSort = notesSort,
+        _showTasks = showTasks,
         _prefs = prefs;
 
   static Future<AppSettings> load() async {
@@ -45,6 +48,7 @@ class AppSettings extends ChangeNotifier {
       showWeekNumbers: prefs.getBool(_kWeekNumbers) ?? true,
       roundedGrid: prefs.getBool(_kRounded) ?? true,
       notesSort: prefs.getString(_kNotesSort) ?? 'updated',
+      showTasks: prefs.getBool(_kShowTasks) ?? true,
       prefs: prefs,
     );
   }
@@ -56,6 +60,17 @@ class AppSettings extends ChangeNotifier {
   bool _showWeekNumbers;
   bool _roundedGrid;
   String _notesSort;
+  bool _showTasks;
+
+  /// Tugas tampil di tampilan berjam pada kalender.
+  bool get showTasks => _showTasks;
+
+  Future<void> setShowTasks(bool v) async {
+    if (v == _showTasks) return;
+    _showTasks = v;
+    notifyListeners();
+    await _prefs?.setBool(_kShowTasks, v);
+  }
 
   /// Nama urutan daftar catatan (lihat `NoteSort`); nama tak dikenal jatuh ke bawaan.
   String get notesSort => _notesSort;

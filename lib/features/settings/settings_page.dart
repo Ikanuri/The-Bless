@@ -261,6 +261,13 @@ class _AppearanceTiles extends StatelessWidget {
           onChanged: s.setShowWeekNumbers,
         ),
         SwitchListTile(
+          secondary: const Icon(Icons.task_alt),
+          title: const Text('Tampilkan tugas di kalender'),
+          subtitle: const Text('Blok merah muda pada tampilan berjam'),
+          value: s.showTasks,
+          onChanged: s.setShowTasks,
+        ),
+        SwitchListTile(
           secondary: const Icon(Icons.grid_view_rounded),
           title: const Text('Petak membulat'),
           subtitle: const Text('Petak per jam, bukan garis, pada tampilan berjam'),

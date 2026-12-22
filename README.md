@@ -20,11 +20,14 @@ Seluruh antarmuka berbahasa Indonesia.
 - Layar **Cek Keandalan Pengingat**: memeriksa izin, alarm, saluran notifikasi, dan penghemat baterai,
   lengkap dengan panduan per merek HP dan tombol uji notifikasi.
 
+### Tugas
+- Daftar tugas yang bisa dicentang, dengan tenggat tanggal dan jam opsional. Tampil di tampilan berjam sebagai blok merah muda (selesai: memudar dan dicoret) dan chip "N tugas" untuk yang tanpa jam. Belum ada pengingat tugas.
+
 ### Catatan
 - Catatan teks polos dengan pencarian, sematan, dan keterkaitan opsional ke sebuah tanggal.
 
 ### Ekspor, impor, dan cadangan
-- **Excel (`.xlsx`)** dengan lembar "Event" dan "Catatan".
+- **Excel (`.xlsx`)** dengan lembar "Event", "Catatan", dan "Tugas".
 - **Impor dan ekspor `.ics`**, kompatibel dengan Google Calendar: untuk memindahkan acara lama tanpa
   sinkronisasi akun. Impor ulang tidak menggandakan acara.
 - **Cadangan dan pulihkan** seluruh data (acara, pengingat, catatan) dalam satu berkas.
@@ -79,5 +82,5 @@ sungguhan, dan widget masih perlu diuji di perangkat nyata sebelum 1.0.0.
 
 - Tampilan Jadwal belum bisa digulir ke sebelum awal bulan yang sedang dilihat.
 - Aturan ulang yang belum didukung (mis. `BYWEEKNO`) diimpor sebagai acara tunggal dan dilaporkan.
-- Catatan hanya masuk ke Excel dan cadangan, bukan `.ics`.
+- Catatan dan tugas hanya masuk ke Excel dan cadangan, bukan `.ics`.
 - Hanya Android.

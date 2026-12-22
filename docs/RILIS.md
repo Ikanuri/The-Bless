@@ -52,3 +52,4 @@ pengingat (juga oleh pengisian ulang latar belakang tiap 12 jam). Pasang lewat m
 | 0.1.1 | 3    | Perbaikan: aplikasi menampilkan layar hitam saat dibuka (ikon notifikasi dibuang pemangkas resource di build rilis). Kegagalan pengingat saat startup kini tidak lagi menghalangi aplikasi terbuka. |
 | 0.2.0 | 4    | Fitur: tampilan "3 hari" dan "Kustom" (2 sampai 7 hari), lencana nomor minggu, petak jam membulat. Dua pilihan baru di Setelan (nomor minggu, petak membulat). |
 | 0.2.1 | 5    | Catatan: tanggal dan hari wajib dan tampil di daftar (catatan lama diisi tanggal pembuatannya, skema v4); menu urutkan (terakhir diubah, tanggal terbaru/terlama, judul A–Z). |
+| 0.3.0 | 6    | Fitur: Tugas (tab baru; centang, tenggat tanggal dan jam opsional; tampil di kalender berjam sebagai blok merah muda, tugas selesai memudar dan dicoret; chip "N tugas"). Skema database v5, cadangan format 2, lembar "Tugas" di Excel. Pengingat tugas belum ada. |

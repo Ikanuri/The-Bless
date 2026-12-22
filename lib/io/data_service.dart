@@ -63,7 +63,8 @@ class DataService {
       rules[sid] = await repo.ruleOf(i);
     }
     final notes = await (db.select(db.notes)).get();
-    final bytes = Uint8List.fromList(buildXlsx(instances: instances, reminders: reminders, rules: rules, notes: notes));
+    final tasks = await (db.select(db.tasks)).get();
+    final bytes = Uint8List.fromList(buildXlsx(instances: instances, reminders: reminders, rules: rules, notes: notes, tasks: tasks));
     final ok = await files.save(
       fileName: 'the-bless-${_stamp()}.xlsx',
       bytes: bytes,

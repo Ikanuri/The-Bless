@@ -4,6 +4,7 @@ import '../../core/app_settings.dart';
 import '../../core/format.dart';
 import '../../data/database.dart';
 import '../../data/event_repository.dart';
+import '../../data/task_repository.dart';
 import 'calendar_controller.dart';
 import 'event_actions.dart';
 import 'month_view.dart';
@@ -23,6 +24,7 @@ class CalendarPage extends StatefulWidget {
 
 class _CalendarPageState extends State<CalendarPage> {
   late final EventRepository _repo = EventRepository(widget.database);
+  late final TaskRepository _tasks = TaskRepository(widget.database);
   late final CalendarController _c = widget.controller ?? CalendarController();
 
   Future<void> _pickDate() async {
@@ -42,6 +44,7 @@ class _CalendarPageState extends State<CalendarPage> {
     Widget grid(String key, int days) => TimeGridView(
           key: ValueKey('$key-$days'),
           repo: _repo,
+          tasks: settings.showTasks ? _tasks : null,
           focused: _c.focused,
           firstWeekday: firstWeekday,
           dayCount: days,
@@ -119,6 +122,14 @@ class _CalendarPageState extends State<CalendarPage> {
             ),
           ),
           actions: [
+            IconButton(
+              icon: Icon(SettingsScope.of(context).showTasks ? Icons.task_alt : Icons.task_alt_outlined),
+              tooltip: SettingsScope.of(context).showTasks ? 'Sembunyikan tugas' : 'Tampilkan tugas',
+              onPressed: () {
+                final st = SettingsScope.of(context);
+                st.setShowTasks(!st.showTasks);
+              },
+            ),
             IconButton(icon: const Icon(Icons.today), tooltip: 'Hari ini', onPressed: _c.goToday),
             PopupMenuButton<CalendarViewMode>(
               icon: const Icon(Icons.view_agenda_outlined),

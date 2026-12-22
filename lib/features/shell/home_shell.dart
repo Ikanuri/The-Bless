@@ -5,8 +5,9 @@ import '../../io/file_gateway.dart';
 import '../calendar/calendar_page.dart';
 import '../notes/notes_page.dart';
 import '../settings/settings_page.dart';
+import '../tasks/tasks_page.dart';
 
-/// Kerangka navigasi tiga tab: Kalender, Catatan, Setelan.
+/// Kerangka navigasi empat tab: Kalender, Tugas, Catatan, Setelan.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.database, this.files = const SystemFileGateway()});
 
@@ -24,6 +25,7 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       CalendarPage(database: widget.database),
+      TasksPage(database: widget.database),
       NotesPage(database: widget.database),
       SettingsPage(database: widget.database, files: widget.files),
     ];
@@ -37,6 +39,11 @@ class _HomeShellState extends State<HomeShell> {
             icon: Icon(Icons.calendar_month_outlined),
             selectedIcon: Icon(Icons.calendar_month),
             label: 'Kalender',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.task_alt_outlined),
+            selectedIcon: Icon(Icons.task_alt),
+            label: 'Tugas',
           ),
           NavigationDestination(
             icon: Icon(Icons.sticky_note_2_outlined),
