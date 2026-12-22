@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:the_bless/app.dart';
 import 'package:the_bless/core/tz.dart';
 import 'package:the_bless/data/database.dart';
+import 'package:the_bless/data/event_repository.dart';
 import 'package:the_bless/data/task_repository.dart';
+import 'package:the_bless/features/calendar/layout.dart';
 import 'package:the_bless/io/backup.dart';
 import 'package:the_bless/io/xlsx_export.dart';
 
@@ -23,6 +25,13 @@ void main() {
     repo = TaskRepository(db);
   });
   tearDown(() => db.close());
+
+  test('assignColumns: tumpang tindih berbagi lebar, yang terpisah tidak', () {
+    final r = assignColumns([(s: 600, e: 660), (s: 600, e: 630), (s: 700, e: 720)]);
+    expect([(r[0].column, r[0].columns), (r[1].column, r[1].columns)], [(0, 2), (1, 2)]);
+    expect((r[2].column, r[2].columns), (0, 1));
+    expect(assignColumns([]), isEmpty);
+  });
 
   group('repositori', () {
     test('tanggal bawaan hari ini; judul kosong tidak disimpan', () async {
@@ -209,6 +218,79 @@ void main() {
       await settle(t);
       final row = (await t.runAsync(() => db.select(db.tasks).get()))!.single;
       expect(row.done, isTrue);
+    });
+    testWidgets('tugas dan acara pada jam sama berdampingan, tidak saling menutup', (t) async {
+      final now = DateTime.now();
+      final hour = now.hour.clamp(1, 21);
+      await t.runAsync(() async {
+        await repo.save(TaskDraft(title: 'Beli susu', minute: hour * 60));
+        await EventRepository(db).save(EventDraft(
+          title: 'Rapat tim',
+          start: DateTime(now.year, now.month, now.day, hour),
+          end: DateTime(now.year, now.month, now.day, hour + 1),
+        ));
+      });
+      await boot(t);
+      await t.tap(find.byTooltip('Tampilan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Hari').last);
+      await settle(t);
+      final event = find.textContaining('Rapat tim', findRichText: true);
+      final task = find.text('Beli susu');
+      expect(event, findsOneWidget);
+      expect(task, findsOneWidget);
+      // Berdampingan: kolom berbeda, dan masing-masing hanya setengah lebar kolom.
+      expect(t.getTopLeft(event).dx, lessThan(t.getTopLeft(task).dx));
+      expect(t.getTopLeft(task).dx, greaterThan(t.getCenter(event).dx - 1));
+    });
+
+    Finder gridBackground() =>
+        find.byWidgetPredicate((w) => w is CustomPaint && w.painter.runtimeType.toString() == '_TilePainter');
+
+    testWidgets('ketuk petak kosong menawarkan Acara atau Tugas; Tugas terisi tanggal dan jam', (t) async {
+      await boot(t);
+      await t.tap(find.byTooltip('Tampilan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Hari').last);
+      await settle(t);
+      await t.tapAt(Offset(t.getCenter(gridBackground().first).dx, 1200));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('buat-acara')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('buat-tugas')));
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Judul tugas'), findsOneWidget);
+      expect(find.text('Tambah jam'), findsNothing); // jam terisi dari posisi ketukan
+      await t.enterText(find.widgetWithText(TextField, 'Judul tugas'), 'Dari kalender');
+      await t.tap(find.byType(BackButton));
+      await settle(t);
+      final row = (await t.runAsync(() => db.select(db.tasks).get()))!.single;
+      expect((row.title, row.dueMinute != null), ('Dari kalender', true));
+    });
+
+    testWidgets('ketuk petak kosong → Acara membuka formulir acara', (t) async {
+      await boot(t);
+      await t.tap(find.byTooltip('Tampilan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Hari').last);
+      await settle(t);
+      await t.tapAt(Offset(t.getCenter(gridBackground().first).dx, 1200));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('buat-acara')));
+      await t.pumpAndSettle();
+      expect(find.text('Tambahkan judul'), findsOneWidget);
+    });
+
+    testWidgets('tugas disembunyikan: ketuk petak kosong langsung ke formulir acara', (t) async {
+      await boot(t);
+      await t.tap(find.byTooltip('Tampilan'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Hari').last);
+      await settle(t);
+      await t.tap(find.byTooltip('Sembunyikan tugas'));
+      await settle(t);
+      await t.tapAt(Offset(t.getCenter(gridBackground().first).dx, 1200));
+      await t.pumpAndSettle();
+      expect(find.text('Tambahkan judul'), findsOneWidget);
     });
   });
 }

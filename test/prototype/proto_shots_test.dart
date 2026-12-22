@@ -153,6 +153,10 @@ void main() {
 
   Future<Widget> daysWithTasks() async {
     final d = await taskDb();
+    final er = EventRepository(d);
+    final day = DateTime(2026, 12, 21);
+    await er.save(EventDraft(title: 'Rapat tim', start: day.add(const Duration(days: 1, hours: 10)), end: day.add(const Duration(days: 1, hours: 11, minutes: 30))));
+    await er.save(EventDraft(title: 'Aku', start: day.add(const Duration(days: 1, hours: 18)), end: day.add(const Duration(days: 1, hours: 19))));
     final c = CalendarController()..setMode(CalendarViewMode.threeDays)..setFocused(DateTime(2026, 12, 21));
     return SettingsScope(settings: AppSettings(), child: CalendarPage(database: d, controller: c));
   }

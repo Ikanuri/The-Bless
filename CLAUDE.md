@@ -94,7 +94,7 @@ Aturan:
 ## Rilis dan versi
 
 - Semver pada nama versi, dan kode versi (angka setelah `+` di `pubspec.yaml`) wajib naik 1 di setiap APK
-  yang dibagikan. Aturan lengkap dan riwayat: `docs/RILIS.md`. Versi sekarang 0.3.0+6.
+  yang dibagikan. Aturan lengkap dan riwayat: `docs/RILIS.md`. Versi sekarang 0.3.1+7.
 - Tag git `vMAJOR.MINOR.PATCH` harus cocok dengan `version:` di `pubspec.yaml`.
 - CI (`.github/workflows/ci.yaml`): branch kerja dan PR hanya analisis dan tes tiga zona; APK hanya dibangun
   setelah masuk ke `main`. Perubahan `*.md` dan `docs/` tidak memicu CI.

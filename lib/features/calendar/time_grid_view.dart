@@ -17,6 +17,7 @@ import 'paged_calendar.dart';
 const double kHourHeight = 56;
 const double _gutterWidth = 48;
 const double _taskBlockHeight = 24;
+const int _taskMinutes = 30; // lebar waktu yang dipesan sebuah tugas saat menata kolom
 
 /// Tampilan berjam dengan [dayCount] kolom: Hari (1), 2 sampai 6 hari (3 hari, Kustom),
 /// atau Minggu (7, selaras hari pertama minggu).
@@ -502,6 +503,49 @@ class _DayColumn extends StatelessWidget {
   final DateTime now;
   final bool rounded;
 
+  /// Ketuk petak kosong: bila tugas aktif, tanyakan acara atau tugas.
+  Future<void> _createAt(BuildContext context, int minutes) async {
+    final start = DateTime(day.year, day.month, day.day, 0, minutes);
+    final tr = taskRepo;
+    if (tr == null) return createEvent(context, repo, start: start);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('${fmtDayLong(day)}, ${fmtMinute(minutes)}', style: Theme.of(ctx).textTheme.titleMedium),
+              ),
+            ),
+            ListTile(
+              key: const ValueKey('buat-acara'),
+              leading: const Icon(Icons.event),
+              title: const Text('Acara'),
+              onTap: () => Navigator.of(ctx).pop('acara'),
+            ),
+            ListTile(
+              key: const ValueKey('buat-tugas'),
+              leading: const Icon(Icons.task_alt),
+              title: const Text('Tugas'),
+              onTap: () => Navigator.of(ctx).pop('tugas'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == 'acara') {
+      await createEvent(context, repo, start: start);
+    } else {
+      await openTaskEditor(context, tr, TaskDraft(date: day, minute: minutes));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -509,6 +553,12 @@ class _DayColumn extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         final w = c.maxWidth;
+        // Acara dan tugas berjam ditata bersama supaya tidak saling menutup.
+        final entries = [
+          for (final p in positioned) (s: p.startMinute, e: p.endMinute),
+          for (final t in tasks) (s: t.dueMinute!, e: (t.dueMinute! + _taskMinutes).clamp(0, 24 * 60)),
+        ];
+        final cols = assignColumns(entries);
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -517,29 +567,30 @@ class _DayColumn extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTapUp: (d) {
                   final minutes = (d.localPosition.dy / kHourHeight * 60 ~/ 30) * 30;
-                  createEvent(context, repo, start: DateTime(day.year, day.month, day.day, 0, minutes));
+                  _createAt(context, minutes);
                 },
                 child: CustomPaint(
                   painter: rounded ? _TilePainter(tile) : _HourLinesPainter(scheme.outlineVariant),
                 ),
               ),
             ),
-            for (final p in positioned)
+            for (var k = 0; k < positioned.length; k++)
               Positioned(
-                top: p.startMinute / 60 * kHourHeight,
-                height: ((p.endMinute - p.startMinute) / 60 * kHourHeight - 1).clamp(8, 24 * kHourHeight),
-                left: w * p.column / p.columns + 1,
-                width: w / p.columns - 2,
-                child: _Block(positioned: p, repo: repo, rounded: rounded),
+                top: positioned[k].startMinute / 60 * kHourHeight,
+                height: ((positioned[k].endMinute - positioned[k].startMinute) / 60 * kHourHeight - 1)
+                    .clamp(8, 24 * kHourHeight),
+                left: w * cols[k].column / cols[k].columns + 1,
+                width: w / cols[k].columns - 2,
+                child: _Block(positioned: positioned[k], repo: repo, rounded: rounded),
               ),
             if (taskRepo != null)
-              for (final t in tasks)
+              for (var k = 0; k < tasks.length; k++)
                 Positioned(
-                  top: (t.dueMinute! / 60 * kHourHeight).clamp(0, 24 * kHourHeight - _taskBlockHeight),
+                  top: (tasks[k].dueMinute! / 60 * kHourHeight).clamp(0, 24 * kHourHeight - _taskBlockHeight),
                   height: _taskBlockHeight,
-                  left: 1,
-                  right: 1,
-                  child: TaskBlock(task: t, repo: taskRepo!, rounded: rounded),
+                  left: w * cols[positioned.length + k].column / cols[positioned.length + k].columns + 1,
+                  width: w / cols[positioned.length + k].columns - 2,
+                  child: TaskBlock(task: tasks[k], repo: taskRepo!, rounded: rounded),
                 ),
             if (isSameDay(day, now))
               Positioned(

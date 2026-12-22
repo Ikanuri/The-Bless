@@ -110,32 +110,44 @@ List<PositionedEvent> layoutDay(List<EventInstance> instances, DateTime day, {in
     if (e > 24 * 60) e = 24 * 60;
     items.add((i: i, s: s, e: e));
   }
-  items.sort((a, b) {
-    final s = a.s.compareTo(b.s);
-    return s != 0 ? s : b.e.compareTo(a.e);
-  });
+  final cols = assignColumns([for (final it in items) (s: it.s, e: it.e)]);
+  return [
+    for (var k = 0; k < items.length; k++)
+      PositionedEvent(
+        instance: items[k].i,
+        startMinute: items[k].s,
+        endMinute: items[k].e,
+        column: cols[k].column,
+        columns: cols[k].columns,
+      ),
+  ];
+}
 
-  final result = <PositionedEvent>[];
-  var cluster = <({EventInstance i, int s, int e, int col})>[];
+/// Membagi interval [s, e) menit ke kolom berdampingan: interval yang saling
+/// tumpang tindih (satu kelompok) berbagi lebar sama. Hasil sejajar dengan [items].
+/// Dipakai bersama oleh acara dan tugas berjam agar tidak saling menutup.
+List<({int column, int columns})> assignColumns(List<({int s, int e})> items) {
+  final order = List<int>.generate(items.length, (k) => k)
+    ..sort((x, y) {
+      final s = items[x].s.compareTo(items[y].s);
+      return s != 0 ? s : items[y].e.compareTo(items[x].e);
+    });
+  final result = List<({int column, int columns})>.filled(items.length, (column: 0, columns: 1));
+  var cluster = <(int, int)>[]; // (indeks, kolom)
   var clusterEnd = -1;
   final colEnds = <int>[];
 
   void flush() {
-    for (final c in cluster) {
-      result.add(PositionedEvent(
-        instance: c.i,
-        startMinute: c.s,
-        endMinute: c.e,
-        column: c.col,
-        columns: colEnds.length,
-      ));
+    for (final (k, col) in cluster) {
+      result[k] = (column: col, columns: colEnds.length);
     }
     cluster = [];
     colEnds.clear();
     clusterEnd = -1;
   }
 
-  for (final it in items) {
+  for (final k in order) {
+    final it = items[k];
     if (cluster.isNotEmpty && it.s >= clusterEnd) flush();
     var col = colEnds.indexWhere((end) => end <= it.s);
     if (col == -1) {
@@ -144,7 +156,7 @@ List<PositionedEvent> layoutDay(List<EventInstance> instances, DateTime day, {in
     } else {
       colEnds[col] = it.e;
     }
-    cluster.add((i: it.i, s: it.s, e: it.e, col: col));
+    cluster.add((k, col));
     if (it.e > clusterEnd) clusterEnd = it.e;
   }
   flush();
