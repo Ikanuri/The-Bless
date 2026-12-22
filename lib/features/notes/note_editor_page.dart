@@ -40,7 +40,7 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
   }
 
   Future<void> _pickDate() async {
-    final initial = d.date ?? dateOnly(DateTime.now());
+    final initial = d.date;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -100,19 +100,12 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
             ),
             Align(
               alignment: Alignment.centerLeft,
-              child: d.date == null
-                  ? ActionChip(
-                      avatar: const Icon(Icons.event, size: 18),
-                      label: const Text('Kaitkan ke tanggal'),
-                      onPressed: _pickDate,
-                    )
-                  : InputChip(
-                      avatar: const Icon(Icons.event, size: 18),
-                      label: Text(fmtDayLong(d.date!)),
-                      onPressed: _pickDate,
-                      onDeleted: () => setState(() => d.date = null),
-                      deleteButtonTooltipMessage: 'Lepas tanggal',
-                    ),
+              child: ActionChip(
+                key: const ValueKey('note-date'),
+                avatar: const Icon(Icons.event, size: 18),
+                label: Text(fmtDayLong(d.date)),
+                onPressed: _pickDate,
+              ),
             ),
             const SizedBox(height: 8),
             TextField(

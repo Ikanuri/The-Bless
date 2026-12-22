@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_settings.dart';
 import '../../core/format.dart';
 import '../../data/database.dart';
 import '../../data/note_repository.dart';
@@ -18,7 +19,19 @@ class NotesPage extends StatefulWidget {
 class _NotesPageState extends State<NotesPage> {
   late final NoteRepository repo = NoteRepository(widget.database);
   String _query = '';
-  late Stream<List<Note>> _notes = repo.watchAll();
+  Stream<List<Note>>? _notes;
+  NoteSort? _sortUsed;
+
+  NoteSort get _sort => NoteSort.byName(SettingsScope.of(context).notesSort);
+
+  /// Aliran dibuat ulang hanya bila pencarian atau urutan berubah.
+  Stream<List<Note>> _stream() {
+    if (_notes == null || _sortUsed != _sort) {
+      _sortUsed = _sort;
+      _notes = repo.watchAll(query: _query, sort: _sort);
+    }
+    return _notes!;
+  }
 
   Future<void> _open(NoteDraft draft) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NoteEditorPage(repo: repo, draft: draft)));
@@ -28,7 +41,18 @@ class _NotesPageState extends State<NotesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Catatan')),
+      appBar: AppBar(
+        title: const Text('Catatan'),
+        actions: [
+          PopupMenuButton<NoteSort>(
+            icon: const Icon(Icons.sort),
+            tooltip: 'Urutkan',
+            initialValue: _sort,
+            onSelected: (v) => SettingsScope.of(context).setNotesSort(v.name),
+            itemBuilder: (_) => [for (final v in NoteSort.values) PopupMenuItem(value: v, child: Text(v.label))],
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'fab-catatan', // tab Kalender sudah memakai tag bawaan
         tooltip: 'Catatan baru',
@@ -42,7 +66,7 @@ class _NotesPageState extends State<NotesPage> {
             child: TextField(
               onChanged: (v) => setState(() {
                 _query = v;
-                _notes = repo.watchAll(query: v);
+                _notes = repo.watchAll(query: v, sort: _sort);
               }),
               decoration: InputDecoration(
                 hintText: 'Cari catatan',
@@ -54,7 +78,7 @@ class _NotesPageState extends State<NotesPage> {
           ),
           Expanded(
             child: StreamBuilder<List<Note>>(
-              stream: _notes,
+              stream: _stream(),
               builder: (context, snap) {
                 final notes = snap.data;
                 if (notes == null) return const SizedBox.shrink();
@@ -83,7 +107,7 @@ class _NoteTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final date = NoteRepository.fromStored(note.noteDate);
+    final date = NoteRepository.dateOf(note);
     final title = note.title.isNotEmpty ? note.title : _firstLine(note.body);
     final preview = note.title.isNotEmpty ? note.body.trim() : _rest(note.body);
     return ListTile(
@@ -91,8 +115,8 @@ class _NoteTile extends StatelessWidget {
       leading: note.pinned ? const Icon(Icons.push_pin, size: 20) : const Icon(Icons.sticky_note_2_outlined, size: 20),
       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        [if (date != null) fmtDayShort(date), if (preview.isNotEmpty) preview.replaceAll('\n', ' ')].join(' · '),
-        maxLines: 2,
+        fmtDayLong(date) + (preview.isNotEmpty ? '\n${preview.replaceAll('\n', ' ')}' : ''),
+        maxLines: 3,
         overflow: TextOverflow.ellipsis,
       ),
     );

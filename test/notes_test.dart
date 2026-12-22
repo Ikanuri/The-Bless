@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:the_bless/core/format.dart';
 import 'package:the_bless/data/database.dart';
 import 'package:the_bless/data/note_repository.dart';
 import 'package:the_bless/features/notes/notes_page.dart';
@@ -23,7 +24,9 @@ void main() {
   test('simpan, ubah, hapus', () async {
     final id = (await repo.save(NoteDraft(title: ' Belanja ', body: 'telur\nroti')))!;
     var d = await repo.draftOf(id);
-    expect((d.title, d.body, d.date, d.pinned), ('Belanja', 'telur\nroti', null, false));
+    final today = DateTime.now();
+    expect((d.title, d.body, d.date, d.pinned),
+        ('Belanja', 'telur\nroti', DateTime(today.year, today.month, today.day), false));
 
     d.body = 'telur';
     await repo.save(d);
@@ -89,9 +92,24 @@ void main() {
     addTearDown(old.close);
     final r = NoteRepository(old);
     final n = (await old.select(old.notes).get()).single;
-    expect((n.title, n.noteDate, n.pinned), ('Lama', null, false));
+    // Migrasi v4 mengisi tanggal kosong dengan tanggal pembuatan (waktu lokal).
+    final c = DateTime.fromMillisecondsSinceEpoch(1000);
+    expect((n.title, NoteRepository.fromStored(n.noteDate), n.pinned), ('Lama', DateTime(c.year, c.month, c.day), false));
     await r.save(NoteDraft(title: 'Baru', date: DateTime(2026, 1, 2), pinned: true));
     expect((await r.watchAll().first).first.title, 'Baru');
+  });
+
+  test('urutan: tersemat dulu, lalu menurut pilihan', () async {
+    final t = DateTime(2026, 12, 1);
+    await repo.save(NoteDraft(title: 'b', date: DateTime(2026, 3, 1)), now: t);
+    await repo.save(NoteDraft(title: 'a', date: DateTime(2026, 5, 1)), now: t.add(const Duration(days: 1)));
+    await repo.save(NoteDraft(title: 'c', date: DateTime(2026, 1, 1), pinned: true), now: t.subtract(const Duration(days: 9)));
+    Future<List<String>> by(NoteSort s) async => (await repo.watchAll(sort: s).first).map((n) => n.title).toList();
+    expect(await by(NoteSort.updated), ['c', 'a', 'b']);
+    expect(await by(NoteSort.dateNew), ['c', 'a', 'b']);
+    expect(await by(NoteSort.dateOld), ['c', 'b', 'a']);
+    expect(await by(NoteSort.title), ['c', 'a', 'b']);
+    expect(NoteSort.byName('ngawur'), NoteSort.updated);
   });
 
   group('halaman catatan', () {
@@ -119,6 +137,7 @@ void main() {
 
       expect(find.text('Ide proyek'), findsOneWidget);
       expect(find.textContaining('baris satu'), findsOneWidget);
+      expect(find.textContaining(fmtDayLong(DateTime.now()).split(',').first), findsWidgets); // hari tampil
 
       await t.enterText(find.widgetWithText(TextField, 'Cari catatan'), 'zzz');
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));

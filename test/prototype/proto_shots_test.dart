@@ -17,6 +17,8 @@ import 'package:the_bless/core/app_settings.dart';
 import 'package:the_bless/data/event_repository.dart';
 import 'package:the_bless/features/calendar/calendar_controller.dart';
 import 'package:the_bless/features/calendar/calendar_page.dart';
+import 'package:the_bless/data/note_repository.dart';
+import 'package:the_bless/features/notes/notes_page.dart';
 import 'package:the_bless/features/settings/settings_page.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -113,4 +115,18 @@ void main() {
     final w = await t.runAsync(() => days(CalendarViewMode.week, rounded: false));
     await shot(t, 'minggu_garis_biasa', w!, realAsync: true);
   });
+
+  Future<Widget> notes() async {
+    final d = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(d.close);
+    final r = NoteRepository(d);
+    await r.save(NoteDraft(title: 'Irma Rp 72000', body: 'Irma Rp 40.000+15000', date: DateTime(2026, 12, 22), pinned: true));
+    await r.save(NoteDraft(title: 'Sepi', date: DateTime(2026, 12, 21)));
+    await r.save(NoteDraft(title: 'Hujan seharian sampai malam dan jalanan di depan rumah tergenang cukup lama', body: 'Catatan dengan judul sangat panjang untuk menguji pemotongan teks', date: DateTime(2026, 12, 20)));
+    return SettingsScope(settings: AppSettings(), child: NotesPage(database: d));
+  }
+
+  testWidgets('catatan_biasa', (t) async => shot(t, 'catatan_biasa', (await t.runAsync(notes))!, realAsync: true));
+  testWidgets('catatan_ekstrem', (t) async => shot(t, 'catatan_ekstrem', (await t.runAsync(notes))!, textScale: 1.6, realAsync: true));
+  testWidgets('catatan_gelap', (t) async => shot(t, 'catatan_gelap', (await t.runAsync(notes))!, dark: true, realAsync: true));
 }

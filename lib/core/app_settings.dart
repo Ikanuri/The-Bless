@@ -7,6 +7,7 @@ const String _kWeek = 'settings.firstWeekday';
 const String _kCustomDays = 'settings.customDays';
 const String _kWeekNumbers = 'settings.showWeekNumbers';
 const String _kRounded = 'settings.roundedGrid';
+const String _kNotesSort = 'settings.notesSort';
 
 const int kMinCustomDays = 2;
 const int kMaxCustomDays = 7;
@@ -19,12 +20,14 @@ class AppSettings extends ChangeNotifier {
     int customDays = 5,
     bool showWeekNumbers = true,
     bool roundedGrid = true,
+    String notesSort = 'updated',
     SharedPreferences? prefs,
   })  : _themeMode = themeMode,
         _firstWeekday = firstWeekday,
         _customDays = customDays.clamp(kMinCustomDays, kMaxCustomDays),
         _showWeekNumbers = showWeekNumbers,
         _roundedGrid = roundedGrid,
+        _notesSort = notesSort,
         _prefs = prefs;
 
   static Future<AppSettings> load() async {
@@ -41,6 +44,7 @@ class AppSettings extends ChangeNotifier {
       customDays: prefs.getInt(_kCustomDays) ?? 5,
       showWeekNumbers: prefs.getBool(_kWeekNumbers) ?? true,
       roundedGrid: prefs.getBool(_kRounded) ?? true,
+      notesSort: prefs.getString(_kNotesSort) ?? 'updated',
       prefs: prefs,
     );
   }
@@ -51,6 +55,17 @@ class AppSettings extends ChangeNotifier {
   int _customDays;
   bool _showWeekNumbers;
   bool _roundedGrid;
+  String _notesSort;
+
+  /// Nama urutan daftar catatan (lihat `NoteSort`); nama tak dikenal jatuh ke bawaan.
+  String get notesSort => _notesSort;
+
+  Future<void> setNotesSort(String v) async {
+    if (v == _notesSort) return;
+    _notesSort = v;
+    notifyListeners();
+    await _prefs?.setString(_kNotesSort, v);
+  }
 
   ThemeMode get themeMode => _themeMode;
 

@@ -59,7 +59,7 @@ class Notes extends Table {
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
 
-  /// Tanggal kalender yang dikaitkan (opsional), disimpan sebagai tengah malam UTC.
+  /// Tanggal catatan (wajib sejak skema 4; baris lama dapat kosong dan dibaca sebagai tanggal pembuatan), disimpan sebagai tengah malam UTC.
   DateTimeColumn get noteDate => dateTime().nullable()();
   BoolColumn get pinned => boolean().withDefault(const Constant(false))();
 }
@@ -74,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
       : super(DatabaseConnection(executor, closeStreamsSynchronously: true));
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -87,6 +87,15 @@ class AppDatabase extends _$AppDatabase {
           if (from < 3) {
             await m.addColumn(notes, notes.noteDate);
             await m.addColumn(notes, notes.pinned);
+          }
+          if (from < 4) {
+            // Tanggal catatan kini wajib: isi yang kosong dengan tanggal pembuatan (lokal).
+            final empty = await (select(notes)..where((n) => n.noteDate.isNull())).get();
+            for (final n in empty) {
+              final c = n.createdAt.toLocal();
+              await (update(notes)..where((t) => t.id.equals(n.id)))
+                  .write(NotesCompanion(noteDate: Value(DateTime.utc(c.year, c.month, c.day))));
+            }
           }
         },
         beforeOpen: (details) async {
