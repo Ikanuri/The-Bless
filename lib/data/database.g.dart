@@ -1358,7 +1358,7 @@ class Note extends DataClass implements Insertable<Note> {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// Tanggal kalender yang dikaitkan (opsional), disimpan sebagai tengah malam UTC.
+  /// Tanggal catatan (wajib sejak skema 4; baris lama dapat kosong dan dibaca sebagai tanggal pembuatan), disimpan sebagai tengah malam UTC.
   final DateTime? noteDate;
   final bool pinned;
   const Note({
